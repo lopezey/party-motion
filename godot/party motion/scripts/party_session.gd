@@ -16,6 +16,12 @@ var transitioning := false
 var socket := WebSocketPeer.new()
 var room_request := HTTPRequest.new()
 var qr_request := HTTPRequest.new()
+const PARTY_GAMES := ["res://party motion/scenes/motion_munch.tscn", "res://party motion/scenes/shake_sprint.tscn"]
+var party_running := false
+var party_final := false
+var round_index := 0
+var party_scores: Dictionary = {}
+var recorded_rounds: Dictionary = {}
 
 
 func _ready() -> void:
@@ -140,9 +146,7 @@ func handle_message(message: Dictionary) -> void:
 				active_game.handle_command(command, players)
 		"motion":
 			if is_instance_valid(active_game):
-				var axes = message.get("tilt", [])
-				if axes is Array:
-					active_game.apply_motion(str(message.get("playerId", "")), axes)
+				active_game.apply_motion_packet(message)
 
 
 func store_player(data: Dictionary) -> void:
@@ -169,16 +173,105 @@ func update_roster() -> void:
 func start_party() -> void:
 	if not connected or online_count() == 0 or transitioning or is_instance_valid(active_game):
 		return
+	restart_party()
+
+
+func restart_party() -> void:
+	if transitioning or not connected or online_count() == 0:
+		return
+	party_running = true
+	party_final = false
+	round_index = 0
+	party_scores.clear()
+	recorded_rounds.clear()
+	for id in players:
+		if players[id]["connected"]:
+			party_scores[id] = {"name": players[id]["name"], "crowns": 0, "points": 0}
+	load_party_round()
+
+
+func load_party_round() -> void:
 	transitioning = true
-	if get_tree().change_scene_to_file("res://party motion/scenes/motion_munch.tscn") != OK:
+	if get_tree().change_scene_to_file(PARTY_GAMES[round_index]) != OK:
 		transitioning = false
-		show_error("Could not load Motion Munch.")
+		show_error("Could not load the next minigame.")
+
+
+func round_roster() -> Dictionary:
+	if not party_running:
+		return players
+	var roster := {}
+	for id in party_scores:
+		if players.has(id):
+			roster[id] = players[id]
+	return roster
+
+
+## One crown for every tied round winner. Placement points break series ties;
+## raw snacks and race distance are never added together.
+func record_round(participants: Dictionary) -> void:
+	if not party_running or recorded_rounds.has(round_index):
+		return
+	recorded_rounds[round_index] = true
+	var best := -1.0
+	for player in participants.values():
+		best = maxf(best, float(player["score"]))
+	for id in participants:
+		if not party_scores.has(id):
+			continue
+		var score := float(participants[id]["score"])
+		var ahead := 0
+		for other in participants.values():
+			if float(other["score"]) > score:
+				ahead += 1
+		party_scores[id]["crowns"] += int(is_equal_approx(score, best))
+		party_scores[id]["points"] += maxi(1, participants.size() - ahead)
+
+
+func advance_party() -> void:
+	if transitioning or not recorded_rounds.has(round_index):
+		return
+	if round_index + 1 < PARTY_GAMES.size():
+		round_index += 1
+		load_party_round()
+	else:
+		party_final = true
+		active_game.show_party_results()
+
+
+func ranked_party_ids() -> Array:
+	var ids := party_scores.keys()
+	ids.sort_custom(func(a, b):
+		if party_scores[a]["crowns"] != party_scores[b]["crowns"]:
+			return party_scores[a]["crowns"] > party_scores[b]["crowns"]
+		return party_scores[a]["points"] > party_scores[b]["points"]
+	)
+	return ids
+
+
+func decorate_game_state(state: Dictionary, id: String, results: bool) -> Dictionary:
+	if not party_running:
+		return state
+	state["roundLabel"] = "ROUND %d OF 2 / %s" % [round_index + 1, "SHAKE SPRINT" if round_index == 1 else "MOTION MUNCH"]
+	state["crowns"] = party_scores.get(id, {}).get("crowns", 0)
+	state["points"] = party_scores.get(id, {}).get("points", 0)
+	if results:
+		state["hostCommand"] = "play_again" if party_final else "next_round" if round_index == 0 else "show_final"
+		state["hostButtonLabel"] = "PLAY AGAIN" if party_final else "NEXT: SHAKE SPRINT" if round_index == 0 else "PARTY RESULTS"
+		state["hostButtonEnabled"] = online_count() > 0
+		if party_final:
+			state["roundLabel"] = "PARTY RESULTS"
+			state["title"] = "%d crowns / %d points" % [state["crowns"], state["points"]]
+			state["instructions"] = "Most crowns wins. Placement points break ties. Check the shared screen for the champion!"
+	return state
 
 
 func return_to_lobby() -> void:
 	if transitioning:
 		return
 	transitioning = true
+	party_running = false
+	party_final = false
 	if get_tree().change_scene_to_file("res://party motion/scenes/main.tscn") != OK:
 		transitioning = false
 		show_error("Could not load the lobby.")

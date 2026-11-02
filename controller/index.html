@@ -13,6 +13,7 @@
         <p class="eyebrow">PHONE CONTROLLER</p>
         <h1>Party<br /><span>Motion</span></h1>
         <p class="lede">Turn your phone into a controller. Nothing to install.</p>
+        <p class="join-help">1. Enter your room and name.<br />2. Allow motion access when asked.<br />3. Hold your phone comfortably and calibrate.</p>
         <label for="room">Room code</label>
         <input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" />
         <label for="name">Your name</label>
@@ -29,12 +30,27 @@
         <div class="player-card">
           <p>YOU ARE</p>
           <h2 id="playerName"></h2>
+          <p id="roleBadge" class="role-badge">PLAYER</p>
+          <p id="roleHint" class="role-hint">The party leader starts the round.</p>
           <div class="scoreline"><span>♛ <b id="crowns">0</b></span><span>PTS <b id="points">0</b></span></div>
         </div>
         <div class="game-card">
           <p id="roundLabel">LOBBY</p>
           <h3 id="gameTitle">Waiting for the host</h3>
           <p id="gameInstruction">Keep this screen open.</p>
+        </div>
+        <section id="setupCard" class="setup-card" aria-labelledby="setupTitle">
+          <h3 id="setupTitle">Set your neutral position</h3>
+          <p id="setupInstruction">Hold your phone screen-up at a comfortable angle. Tap Calibrate, then hold still.</p>
+          <progress id="calibrationProgress" max="100" value="0" aria-label="Calibration progress"></progress>
+          <p id="calibrationStatus" role="status" aria-live="polite">Calibration needed</p>
+        </section>
+        <div class="actions">
+          <button id="calibrateButton">Calibrate</button>
+        </div>
+        <div id="leaderControls" class="leader-controls hidden">
+          <p>PARTY LEADER</p>
+          <button id="leaderButton" class="primary" disabled>Waiting for players</button>
         </div>
         <div id="motionPanel" class="motion-panel">
           <div id="bubble" class="bubble"></div>
@@ -45,14 +61,7 @@
             <div><span>SHAKE</span><i id="shakeMeter"></i></div>
             <div><span>ROTATE</span><i id="rotateMeter"></i></div>
           </div>
-          <p id="motionHint">Motion connected</p>
-        </div>
-        <div class="actions">
-          <button id="calibrateButton">Calibrate</button>
-        </div>
-        <div id="leaderControls" class="leader-controls hidden">
-          <p>PARTY LEADER</p>
-          <button id="leaderButton" class="primary" disabled>Waiting for players</button>
+          <p id="motionHint" role="status">Waiting for motion readings…</p>
         </div>
         <p class="motion-only">Gameplay is motion-only. Keep a firm grip and make space.</p>
       </section>

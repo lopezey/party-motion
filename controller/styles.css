@@ -73,3 +73,24 @@ header { display: flex; align-items: center; justify-content: space-between; col
 .leader-controls p { margin: 0 0 9px; color: var(--accent); font-size: .65rem; font-weight: 900; letter-spacing: .15em; }
 .leader-controls button { width: 100%; min-height: 58px; }
 .motion-only { margin: 14px 8px 0; color: #78849a; text-align: center; font-size: .78rem; }
+
+.join-help { color: #c9cfdb; font-size: .9rem; line-height: 1.7; }
+.player-card .role-badge { display: inline-block; padding: 6px 10px; margin-top: 8px; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); letter-spacing: .08em; }
+.player-card .role-hint { margin-top: 8px; color: #aab3c5; font-size: .85rem; font-weight: 500; letter-spacing: normal; }
+.setup-card { padding: 14px 18px; margin: 14px 0; border: 1px solid #4b6383; border-radius: 18px; background: #171e2e; }
+.setup-card h3 { margin: 0 0 6px; font-size: 1rem; }
+.setup-card p { color: #c9cfdb; font-size: .85rem; line-height: 1.45; margin: 8px 0; }
+.setup-card progress { width: 100%; height: 10px; accent-color: var(--cyan); }
+.setup-card[data-state="ready"] { border-color: #8cf28a; }
+.setup-card[data-state="ready"] #calibrationStatus { color: #8cf28a; }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 4px; }
+.motion-panel[data-mode="tilt"] .motion-readout > div:not(:first-child),
+.motion-panel[data-mode="tutorial"] .motion-readout > div:not(:first-child),
+.motion-panel[data-mode="countdown"] .motion-readout > div:not(:first-child) { display: none; }
+.controller .motion-panel { height: clamp(180px, 27vh, 260px); margin-top: 14px; }
+.setup-card[data-state="ready"] #setupInstruction { display: none; }
+.motion-panel[data-mode="shake"] .motion-readout > div:not(:nth-child(2)),
+.motion-panel[data-mode="shake_tutorial"] .motion-readout > div:not(:nth-child(2)) { display: none; }
+.motion-panel[data-mode="shake"] .bubble { border-radius: 22px; }
+.controller .player-card { margin-top: 20px; }

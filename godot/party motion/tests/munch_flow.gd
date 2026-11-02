@@ -35,6 +35,9 @@ func verify() -> void:
 	scene.handle_message({"type": "party_command", "command": "start_party"})
 	await scene_changed
 	var game = current_scene
+	# Exercise single-minigame replay/late-join behavior in isolation.
+	# two_game_flow.gd verifies the production two-round party transitions.
+	scene.party_running = false
 	assert(not is_instance_valid(lobby))
 	assert(game.scene_file_path == "res://party motion/scenes/motion_munch.tscn")
 	assert(scene.socket == original_socket and scene.host_token == "test-host-token")
@@ -43,9 +46,12 @@ func verify() -> void:
 	assert(game.get_node("Arena/Tutorial").visible)
 	assert(not game.get_node("Arena/Field").visible)
 	assert(scene.controller_state("a")["hostCommand"] == "start_round")
+	assert(scene.controller_state("a")["game"] == "tutorial")
 	await snapshot("munch-tutorial")
 	scene.handle_message({"type": "party_command", "command": "start_round"})
 	assert(game.phase == game.Phase.COUNTDOWN and game.avatars.size() == 2)
+	assert(scene.controller_state("a")["game"] == "countdown")
+	assert(scene.controller_state("a")["title"] == "Starting in 3")
 	assert(game.arena.position == Vector2.ZERO)
 	assert(game.arena.size == game.size)
 	assert(not game.get_node("Title").visible and not game.get_node("Hint").visible)
@@ -60,8 +66,10 @@ func verify() -> void:
 	game._physics_process(0.1)
 	assert(game.avatars["a"].position.x > before.x)
 	game.apply_motion("a", [NAN, 0])
-	assert(game.participants["a"]["tilt"] == Vector2(1, 0))
-	game._physics_process(0.4)
+	assert(game.participants["a"]["target_tilt"] == Vector2(1, 0))
+	# Input smoothing brakes over time after the packet timeout.
+	for index in range(60):
+		game._physics_process(1.0 / 60.0)
 	var stopped: Vector2 = game.avatars["a"].position
 	game._physics_process(0.1)
 	assert(game.avatars["a"].position == stopped)

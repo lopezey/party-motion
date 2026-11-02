@@ -48,4 +48,4 @@ func refresh_players() -> void:
 	else:
 		button.text = "START PARTY" if session.online_count() > 0 else "ROOM OPEN"
 		button.disabled = session.online_count() == 0
-	$Hint.text = "Create a room, then grab your phones." if session.room_code.is_empty() else "Everyone in? Start Motion Munch on the leader's phone."
+	$Hint.text = "Two games: Motion Munch (tilt), then Shake Sprint (shake)." if session.room_code.is_empty() else "Everyone in? The leader starts a two-game party. Most crowns wins!"

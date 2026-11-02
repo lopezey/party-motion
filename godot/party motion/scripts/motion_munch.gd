@@ -35,7 +35,7 @@ func _ready() -> void:
 	session.changed.connect(refresh_controls)
 	state_changed.connect(_on_state_changed)
 	# F6 can preview this scene alone. Normal play uses the room's live roster.
-	begin(session.players)
+	begin(session.round_roster())
 
 
 ## Lock in this round's roster; late joiners can play in the next round.
@@ -78,6 +78,12 @@ func online_count() -> int:
 
 ## Use the relay's existing commands so the current phone website works unchanged.
 func handle_command(command: String, roster: Dictionary) -> void:
+	if phase == Phase.RESULTS and session.party_running:
+		if session.party_final and command == "play_again":
+			session.restart_party()
+		elif not session.party_final and command == ("next_round" if session.round_index == 0 else "show_final"):
+			session.advance_party()
+		return
 	if command == "start_round" and phase == Phase.TUTORIAL and online_count() > 0:
 		prepare_round()
 	elif command == "play_again" and phase == Phase.RESULTS:
@@ -122,6 +128,12 @@ func prepare_round() -> void:
 
 
 ## Accept fresh tilt only from this round's connected participants.
+func apply_motion_packet(message: Dictionary) -> void:
+	var axes = message.get("tilt", [])
+	if axes is Array:
+		apply_motion(str(message.get("playerId", "")), axes)
+
+
 func apply_motion(id: String, axes: Array) -> void:
 	if not participants.has(id) or not participants[id]["connected"] or axes.size() < 2:
 		return
@@ -153,11 +165,14 @@ func _physics_process(delta: float) -> void:
 		$Arena/Countdown.show()
 		return
 	if phase == Phase.COUNTDOWN:
+		var previous_second := ceili(countdown)
 		countdown = maxf(0.0, countdown - delta)
 		$Arena/Countdown.text = str(ceili(countdown))
 		if countdown <= 0.0:
 			phase = Phase.PLAYING
 			$Arena/Countdown.hide()
+			state_changed.emit()
+		elif ceili(countdown) != previous_second:
 			state_changed.emit()
 		return
 	$Arena/Countdown.hide()
@@ -229,7 +244,10 @@ func collect_snack(id: String, snack: Area2D) -> void:
 
 ## Rank everyone who entered the round, awarding shared wins for equal scores.
 func finish_round() -> void:
+	if phase == Phase.RESULTS:
+		return
 	phase = Phase.RESULTS
+	session.record_round(participants)
 	var ids := participants.keys()
 	ids.sort_custom(func(a, b): return participants[a]["score"] > participants[b]["score"])
 	var winners: Array[String] = []
@@ -244,6 +262,25 @@ func finish_round() -> void:
 	$Arena/Results/Winner.text = ", ".join(winners) if winners.size() <= 3 else "%d players tied with %d snacks" % [winners.size(), best]
 	$Arena/Results/ScoreScroll/Scores.text = lines
 	refresh_display()
+	state_changed.emit()
+
+
+func show_party_results() -> void:
+	$Tag.text = "PARTY RESULTS / TWO GAMES COMPLETE"
+	$Title.text = "PARTY MOTION"
+	var ids: Array = session.ranked_party_ids()
+	var winners: Array[String] = []
+	var lines := ""
+	for id in ids:
+		var player: Dictionary = session.party_scores[id]
+		var best: Dictionary = session.party_scores[ids[0]]
+		if player["crowns"] == best["crowns"] and player["points"] == best["points"]:
+			winners.append(player["name"])
+		lines += "%s    %d crowns    %d points\n" % [player["name"], player["crowns"], player["points"]]
+	$Arena/Results/Heading.text = "PARTY CHAMPIONS!" if winners.size() > 1 else "PARTY CHAMPION!"
+	$Arena/Results/Winner.text = ", ".join(winners) if not winners.is_empty() else "Party complete"
+	$Arena/Results/ScoreScroll/Scores.text = lines + "\nMost crowns wins. Placement points break ties."
+	refresh_controls()
 	state_changed.emit()
 
 
@@ -266,6 +303,11 @@ func refresh_display() -> void:
 	$Arena/Field.visible = playing
 	$Tag.visible = not playing
 	$Tag.text = "HOW TO PLAY" if phase == Phase.TUTORIAL else "ROUND RESULTS"
+	if session.party_running:
+		$Tag.text = "ROUND %d OF 2 / %s" % [session.round_index + 1, "HOW TO PLAY" if phase == Phase.TUTORIAL else "RESULTS"]
+	if session.party_final:
+		$Tag.text = "PARTY RESULTS / TWO GAMES COMPLETE"
+		$Title.text = "PARTY MOTION"
 	$Title.visible = not playing
 	$Timer.visible = playing
 	$Timer.offset_top = 28.0
@@ -276,7 +318,7 @@ func refresh_display() -> void:
 	$Scoreboard.offset_right = -480.0
 	$Scoreboard.offset_bottom = 90.0
 	$Scoreboard.add_theme_font_size_override("font_size", 14)
-	$Arena/Tutorial/Instructions.text = "Tilt your phone to move.\nCollect lime snacks. Each one is worth 1 point.\nYou have %d seconds. Most points wins!\nHold your phone flat and tap Calibrate before starting." % int(round_seconds)
+	$Arena/Tutorial/Instructions.text = "1. Hold your phone screen-up at a comfortable angle.\n2. Tap Calibrate on your phone and hold still until it says Ready.\n3. Tilt gently to steer. Return to neutral to stop.\nCollect lime snacks for 1 point each. Most points in %d seconds wins!\nThe party leader starts when everyone is ready." % int(round_seconds)
 	$Arena/Tutorial.visible = phase == Phase.TUTORIAL
 	$Arena/Countdown.visible = phase == Phase.COUNTDOWN
 	$Arena/Results.visible = phase == Phase.RESULTS
@@ -330,11 +372,20 @@ func controller_state(id: String) -> Dictionary:
 	var command := ""
 	var button := "ROUND IN PROGRESS"
 	var instruction := "Tilt to steer. Munch the lime snacks. Most snacks wins!"
+	var phone_title := "Motion Munch"
+	var phone_mode := "tilt"
 	if phase == Phase.TUTORIAL:
+		phone_mode = "tutorial"
 		command = "start_round"
 		button = "START ROUND"
-		instruction = "Hold your phone flat and calibrate. Tilt to steer toward the lime snacks."
+		instruction = "Calibrate at a comfortable angle. Tilt gently to move; return to neutral to stop. The leader starts when everyone is ready."
+	elif phase == Phase.COUNTDOWN:
+		phone_mode = "countdown"
+		phone_title = "Starting in %d" % maxi(1, ceili(countdown))
+		instruction = "Hold at your calibrated angle. Watch the shared screen — get ready to tilt!"
 	elif phase == Phase.RESULTS:
+		phone_mode = "results"
+		phone_title = "You collected %d snacks" % participants[id]["score"] if participants.has(id) else "Round complete"
 		command = "play_again"
 		button = "PLAY AGAIN"
 		instruction = "Check the shared screen for scores. Ready for another snack hunt?"
@@ -343,12 +394,12 @@ func controller_state(id: String) -> Dictionary:
 		button = "END ROUND"
 		instruction = "Waiting for players to reconnect. The leader can end this round."
 	if spectator:
-		instruction = "Watch this round. You can join the next one!"
-	return {
-		"game": "tilt" if phase == Phase.PLAYING else "results" if phase == Phase.RESULTS else "lobby",
-		"roundLabel": "MOTION MUNCH", "title": "Motion Munch",
+		instruction = "Watch this party. Join the next one when the leader selects Play Again." if session.party_running else "Watch this round. You can join the next one!"
+	return session.decorate_game_state({
+		"game": phone_mode,
+		"roundLabel": "MOTION MUNCH", "title": phone_title,
 		"instructions": instruction,
 		"crowns": 0, "points": participants[id]["score"] if participants.has(id) else 0,
 		"hostCommand": command, "hostButtonLabel": button,
 		"hostButtonEnabled": not command.is_empty()
-	}
+	}, id, phase == Phase.RESULTS)

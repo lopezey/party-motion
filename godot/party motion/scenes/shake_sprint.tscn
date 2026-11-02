@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://party motion/scenes/motion_munch.tscn" id="1_base"]
+[ext_resource type="Script" path="res://party motion/scripts/shake_sprint.gd" id="2_script"]
+
+[node name="ShakeSprint" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+round_seconds = 25.0
+
+[node name="Background" parent="." index="0"]
+color = Color(0.035, 0.065, 0.14, 1)
+
+[node name="Field" parent="Arena" index="0"]
+color = Color(0.04, 0.08, 0.16, 1)
+
+[node name="RaceLanes" type="Control" parent="Arena" index="1"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="RaceLabels" type="Control" parent="Arena"]
+anchor_right = 1.0
+mouse_filter = 2
+
+[node name="Start" type="Label" parent="Arena/RaceLabels"]
+offset_left = 160.0
+offset_top = 102.0
+offset_right = 260.0
+offset_bottom = 130.0
+text = "START"
+theme_override_colors/font_color = Color(0.45, 0.7, 0.9, 1)
+
+[node name="Finish" type="Label" parent="Arena/RaceLabels"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -220.0
+offset_top = 102.0
+offset_right = -100.0
+offset_bottom = 130.0
+text = "FINISH"
+theme_override_colors/font_color = Color(1, 0.8, 0.35, 1)
+horizontal_alignment = 2
+
+[node name="Title" parent="." index="3"]
+text = "SHAKE SPRINT"

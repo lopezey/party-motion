@@ -9,7 +9,11 @@ const elements = {
   bubble: document.querySelector("#bubble"), tiltMeter: document.querySelector("#tiltMeter"),
   shakeMeter: document.querySelector("#shakeMeter"), rotateMeter: document.querySelector("#rotateMeter"),
   calibrateButton: document.querySelector("#calibrateButton"), leaderControls: document.querySelector("#leaderControls"),
-  leaderButton: document.querySelector("#leaderButton")
+  leaderButton: document.querySelector("#leaderButton"),
+  roleBadge: document.querySelector("#roleBadge"), roleHint: document.querySelector("#roleHint"),
+  setupCard: document.querySelector("#setupCard"), setupTitle: document.querySelector("#setupTitle"),
+  calibrationProgress: document.querySelector("#calibrationProgress"),
+  calibrationStatus: document.querySelector("#calibrationStatus")
 };
 
 const params = new URLSearchParams(location.search);
@@ -35,6 +39,11 @@ let baselineReady = false;
 let calibration = null;
 let lastSentAt = 0;
 let lastMotionAt = 0;
+let calibrated = false;
+let orientationPending = false;
+let sensorPaused = false;
+let hostButtonEnabled = false;
+let controllerMode = "lobby";
 
 const TILT_RANGE = 4.8;
 const TILT_DEADZONE = 0.055;
@@ -66,6 +75,10 @@ function normalizedAxes(x, y) {
 }
 
 function setBubble(x, y) {
+  if (["shake", "shake_tutorial"].includes(controllerMode)) {
+    elements.bubble.style.transform = `scale(${1 + latest.shake * .35})`;
+    return;
+  }
   const maxX = elements.motionPanel.clientWidth * .29;
   const maxY = elements.motionPanel.clientHeight * .25;
   elements.bubble.style.transform = `translate(${x * maxX}px, ${y * maxY}px)`;
@@ -80,8 +93,8 @@ function setMeters(tilt, shake, rotate) {
 function sendMotion(now) {
   if (!socket || socket.readyState !== WebSocket.OPEN || now - lastSentAt < 33) return;
   lastSentAt = now;
-  const x = calibration ? 0 : clamp(tiltOutput.x);
-  const y = calibration ? 0 : clamp(tiltOutput.y);
+  const x = calibration || !calibrated ? 0 : clamp(tiltOutput.x);
+  const y = calibration || !calibrated ? 0 : clamp(tiltOutput.y);
   const rotationSpeed = magnitude3(filteredRotation.x, filteredRotation.y, filteredRotation.z);
   const rotate = clamp((rotationSpeed - 12) / 180, 0, 1);
   setBubble(x, y);
@@ -99,8 +112,17 @@ function onDeviceMotion(event) {
   const now = performance.now();
   const dt = lastMotionAt ? clamp((now - lastMotionAt) / 1000, .004, .1) : 1 / 60;
   lastMotionAt = now;
+  if (sensorPaused) {
+    sensorPaused = false;
+    elements.motionHint.textContent = calibrated ? "Tilt gently to move. Return to neutral to stop." : "Sensor connected — calibrate to get ready";
+  }
   const gx = finite(gravity.x), gy = finite(gravity.y), gz = finite(gravity.z);
   const axes = normalizedAxes(gx, gy);
+  if (orientationPending) {
+    filtered = { ...axes };
+    baseline = { ...axes };
+    orientationPending = false;
+  }
 
   if (!baselineReady) {
     filtered = { ...axes };
@@ -114,17 +136,34 @@ function onDeviceMotion(event) {
   }
 
   if (calibration) {
-    calibration.x += filtered.x;
-    calibration.y += filtered.y;
+    // Restart the hold window when the phone moves; averaging a moving phone
+    // would otherwise report success with an unusable neutral position.
+    if (Math.hypot(axes.x - calibration.anchor.x, axes.y - calibration.anchor.y) > .35) {
+      calibration.anchor = { ...axes };
+      calibration.x = 0;
+      calibration.y = 0;
+      calibration.samples = 0;
+      calibration.startedAt = now;
+      elements.calibrationStatus.textContent = "Phone moved — hold still to finish";
+    }
+    calibration.x += axes.x;
+    calibration.y += axes.y;
     calibration.samples += 1;
-    if (now >= calibration.endsAt && calibration.samples >= 4) {
+    elements.calibrationProgress.value = Math.min(100, (now - calibration.startedAt) / 7);
+    if (now - calibration.startedAt >= 700 && calibration.samples >= 8) {
       baseline.x = calibration.x / calibration.samples;
       baseline.y = calibration.y / calibration.samples;
+      filtered = { ...baseline };
       calibration = null;
+      calibrated = true;
       tiltOutput = { x: 0, y: 0 };
       elements.calibrateButton.disabled = false;
-      elements.motionHint.textContent = "Calibrated — neutral is locked in";
-      setTimeout(() => elements.motionHint.textContent = "Motion connected", 1200);
+      elements.calibrateButton.textContent = "Recalibrate";
+      elements.setupCard.dataset.state = "ready";
+      elements.setupTitle.textContent = "Ready to move";
+      elements.calibrationStatus.textContent = "Calibrated — this is your neutral position";
+      elements.motionHint.textContent = "Tilt gently to move. Return to neutral to stop.";
+      updateLeaderControls();
     }
   }
 
@@ -166,19 +205,31 @@ function beginCalibration() {
     elements.motionHint.textContent = "Waiting for the motion sensor…";
     return;
   }
-  calibration = { x: 0, y: 0, samples: 0, endsAt: performance.now() + 450 };
+  calibration = { x: 0, y: 0, samples: 0, startedAt: performance.now(), anchor: { ...filtered } };
+  calibrated = false;
   tiltOutput = { x: 0, y: 0 };
+  elements.setupCard.dataset.state = "calibrating";
+  elements.setupTitle.textContent = "Hold your phone still";
+  elements.calibrationProgress.value = 0;
+  elements.calibrationStatus.textContent = "Finding your neutral position…";
   elements.calibrateButton.disabled = true;
-  elements.motionHint.textContent = "Hold still for half a second…";
+  elements.motionHint.textContent = "Keep this comfortable angle until the bar fills";
+  updateLeaderControls();
   setBubble(0, 0);
 }
 
 function rebaseForOrientation() {
   if (!baselineReady) return;
-  baseline = { ...filtered };
+  orientationPending = true;
+  calibration = null;
+  calibrated = false;
+  elements.calibrateButton.disabled = false;
+  elements.setupCard.dataset.state = "needed";
+  elements.setupTitle.textContent = "Set your neutral position";
+  elements.calibrationProgress.value = 0;
+  elements.calibrationStatus.textContent = "Screen rotated — please calibrate again";
   tiltOutput = { x: 0, y: 0 };
-  elements.motionHint.textContent = "Screen rotated — neutral reset";
-  setTimeout(() => elements.motionHint.textContent = "Motion connected", 1200);
+  updateLeaderControls();
 }
 
 async function enableMotion() {
@@ -204,15 +255,27 @@ function applyControllerState(message) {
   if (Number.isFinite(message.crowns)) elements.crowns.textContent = message.crowns;
   if (Number.isFinite(message.points)) elements.points.textContent = message.points;
   elements.motionPanel.dataset.mode = message.game || "lobby";
+  controllerMode = message.game || "lobby";
   leaderCommand = message.hostCommand || "";
   elements.leaderButton.textContent = message.hostButtonLabel || "Waiting for host";
-  elements.leaderButton.disabled = !message.hostButtonEnabled || !leaderCommand;
-  elements.leaderControls.classList.toggle("hidden", !isLeader || !leaderCommand);
+  hostButtonEnabled = Boolean(message.hostButtonEnabled);
+  updateLeaderControls();
 }
 
 function applyLeaderStatus(value) {
   isLeader = Boolean(value);
+  elements.roleBadge.textContent = isLeader ? "PARTY LEADER" : "PLAYER";
+  updateLeaderControls();
+}
+
+function updateLeaderControls() {
+  const needsCalibration = ["start_party", "start_round"].includes(leaderCommand) && !calibrated;
+  elements.leaderButton.disabled = !hostButtonEnabled || !leaderCommand || needsCalibration || socket?.readyState !== WebSocket.OPEN;
   elements.leaderControls.classList.toggle("hidden", !isLeader || !leaderCommand);
+  elements.roleHint.textContent = isLeader
+    ? needsCalibration ? "Calibrate your phone, then start when everyone is ready." : "You control the party. Check everyone is ready before starting."
+    : "The party leader starts the round. Calibrate while you wait.";
+  elements.setupCard.classList.toggle("hidden", calibrated && ["tilt", "shake", "countdown"].includes(controllerMode));
 }
 
 function connect(room, name) {
@@ -226,6 +289,7 @@ function connect(room, name) {
   socket.addEventListener("open", () => {
     elements.statusText.textContent = "Connected";
     document.querySelector(".status-dot").style.background = "#8cf28a";
+    updateLeaderControls();
   });
   socket.addEventListener("message", (event) => {
     const message = JSON.parse(event.data);
@@ -244,6 +308,8 @@ function connect(room, name) {
   socket.addEventListener("close", () => {
     elements.statusText.textContent = "Reconnecting…";
     document.querySelector(".status-dot").style.background = "#ffd15c";
+    elements.roleHint.textContent = "Reconnecting automatically. Keep this page open.";
+    elements.leaderButton.disabled = true;
     reconnectTimer = setTimeout(() => connect(joinedRoom, joinedName), 1200);
   });
   socket.addEventListener("error", () => { elements.statusText.textContent = "Connection interrupted"; });
@@ -258,6 +324,7 @@ elements.joinButton.addEventListener("click", async () => {
     return;
   }
   elements.joinButton.disabled = true;
+  elements.joinButton.textContent = "Connecting…";
   try {
     const response = await fetch(`/api/rooms/${room}`);
     if (!response.ok) throw new Error("That room does not exist.");
@@ -270,6 +337,7 @@ elements.joinButton.addEventListener("click", async () => {
   } catch (error) {
     elements.joinError.textContent = error.message || "Could not join the room.";
     elements.joinButton.disabled = false;
+    elements.joinButton.textContent = "Try joining again";
   }
 });
 
@@ -281,10 +349,27 @@ screen.orientation?.addEventListener?.("change", rebaseForOrientation);
 window.addEventListener("orientationchange", rebaseForOrientation);
 
 elements.leaderButton.addEventListener("click", () => {
-  if (!isLeader || !leaderCommand || socket?.readyState !== WebSocket.OPEN) return;
+  if (!isLeader || !leaderCommand || elements.leaderButton.disabled || socket?.readyState !== WebSocket.OPEN) return;
   elements.leaderButton.disabled = true;
   socket.send(JSON.stringify({ type: "party_command", command: leaderCommand }));
 });
+
+// A permission grant does not guarantee readings (background tabs and some
+// embedded browsers suspend sensors). Give a recoverable status, not success.
+setInterval(() => {
+  if (!motionEnabled || document.visibilityState !== "visible") return;
+  if (!lastMotionAt || performance.now() - lastMotionAt > 2000) {
+    sensorPaused = true;
+    calibration = null;
+    elements.calibrateButton.disabled = false;
+    elements.motionHint.textContent = "No motion readings — keep this page open in Safari or Chrome";
+    elements.calibrationStatus.textContent = "Sensor paused — restore motion readings, then calibrate";
+    calibrated = false;
+    elements.calibrationProgress.value = 0;
+    elements.setupCard.dataset.state = "needed";
+    updateLeaderControls();
+  }
+}, 1000);
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
