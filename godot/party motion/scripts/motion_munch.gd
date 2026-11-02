@@ -7,6 +7,10 @@ enum Phase { TUTORIAL, COUNTDOWN, PLAYING, RESULTS }
 
 @export_range(5, 120) var round_seconds := 30.0
 @export var move_speed := 340.0
+@export_range(1.0, 30.0) var input_response := 14.0
+@export var acceleration := 1900.0
+@export var braking := 2600.0
+@export_range(0.0, 0.2) var input_deadzone := 0.035
 @export var avatar_scene: PackedScene = preload("res://party motion/scenes/munch_avatar.tscn")
 @export var snack_scene: PackedScene = preload("res://party motion/scenes/munch_snack.tscn")
 
@@ -42,7 +46,8 @@ func begin(roster: Dictionary) -> void:
 		if roster[id]["connected"]:
 			participants[id] = {
 				"name": roster[id]["name"], "color": roster[id]["color"],
-				"connected": true, "score": 0, "tilt": Vector2.ZERO, "age": 1.0
+				"connected": true, "score": 0, "tilt": Vector2.ZERO,
+				"target_tilt": Vector2.ZERO, "age": 1.0
 			}
 	active = true
 	visible = true
@@ -58,6 +63,7 @@ func sync_roster(roster: Dictionary) -> void:
 		participants[id]["connected"] = roster.has(id) and roster[id]["connected"]
 		if not participants[id]["connected"]:
 			participants[id]["tilt"] = Vector2.ZERO
+			participants[id]["target_tilt"] = Vector2.ZERO
 		if avatars.has(id):
 			avatars[id].visible = participants[id]["connected"]
 	refresh_display()
@@ -104,6 +110,7 @@ func prepare_round() -> void:
 		avatar.visible = participants[id]["connected"]
 		avatars[id] = avatar
 		participants[id]["tilt"] = Vector2.ZERO
+		participants[id]["target_tilt"] = Vector2.ZERO
 		participants[id]["age"] = 1.0
 		index += 1
 	for snack_index in range(6):
@@ -123,7 +130,13 @@ func apply_motion(id: String, axes: Array) -> void:
 	var tilt := Vector2(float(axes[0]), float(axes[1]))
 	if not is_finite(tilt.x) or not is_finite(tilt.y):
 		return
-	participants[id]["tilt"] = tilt.limit_length(1.0)
+	var length := tilt.length()
+	if length <= input_deadzone:
+		tilt = Vector2.ZERO
+	elif length > 0.0:
+		var strength := pow(clampf((length - input_deadzone) / (1.0 - input_deadzone), 0.0, 1.0), 1.05)
+		tilt = tilt / length * strength
+	participants[id]["target_tilt"] = tilt.limit_length(1.0)
 	participants[id]["age"] = 0.0
 
 
@@ -156,9 +169,18 @@ func _physics_process(delta: float) -> void:
 	for id in avatars:
 		var player: Dictionary = participants[id]
 		var avatar: CharacterBody2D = avatars[id]
-		# Stale sensor input must stop movement rather than coast indefinitely.
-		var tilt: Vector2 = player["tilt"] if player["connected"] and player["age"] < 0.3 else Vector2.ZERO
-		avatar.velocity = tilt * move_speed
+		# Smooth packet-to-packet changes, but drop stale input quickly and brake
+		# harder than we accelerate so releasing the tilt still feels immediate.
+		var target: Vector2 = player["target_tilt"] if player["connected"] and player["age"] < 0.22 else Vector2.ZERO
+		var follow := 1.0 - exp(-input_response * delta)
+		player["tilt"] = (player["tilt"] as Vector2).lerp(target, follow)
+		var desired_velocity: Vector2 = player["tilt"] * move_speed
+		var changing_direction := avatar.velocity.dot(desired_velocity) < 0.0
+		var slowing_down := desired_velocity.length_squared() < avatar.velocity.length_squared()
+		var rate := braking if slowing_down or changing_direction else acceleration
+		avatar.velocity = avatar.velocity.move_toward(desired_velocity, rate * delta)
+		if target.is_zero_approx() and avatar.velocity.length() < 2.0:
+			avatar.velocity = Vector2.ZERO
 		avatar.move_and_slide()
 		# Leave the compact top HUD clear while using the rest of the full screen.
 		avatar.position = avatar.position.clamp(Vector2(30, 134), arena.size - Vector2(30, 30))

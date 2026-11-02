@@ -26,14 +26,36 @@ let reconnectTimer;
 let isLeader = false;
 let leaderCommand = "";
 let latest = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, shake: 0 };
-let previousGravity = { x: 0, y: 0, z: 0 };
+let gravityEstimate = { x: 0, y: 0, z: 0 };
 let baseline = { x: 0, y: 0 };
 let filtered = { x: 0, y: 0 };
+let tiltOutput = { x: 0, y: 0 };
+let filteredRotation = { x: 0, y: 0, z: 0 };
+let baselineReady = false;
+let calibration = null;
 let lastSentAt = 0;
+let lastMotionAt = 0;
+
+const TILT_RANGE = 4.8;
+const TILT_DEADZONE = 0.055;
+const TILT_FILTER_RESPONSE = 11;
+const TILT_OUTPUT_RESPONSE = 16;
+const ROTATION_FILTER_RESPONSE = 14;
+const SHAKE_DECAY = 7.5;
 
 const clamp = (value, min = -1, max = 1) => Math.max(min, Math.min(max, value));
 const magnitude3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 const resumeKey = (room) => `party-motion-resume:${room}`;
+const finite = (value) => Number.isFinite(value) ? value : 0;
+const responseBlend = (response, dt) => 1 - Math.exp(-response * dt);
+
+function shapedTilt(x, y) {
+  const length = Math.hypot(x, y);
+  if (length <= TILT_DEADZONE) return { x: 0, y: 0 };
+  const strength = Math.pow(clamp((length - TILT_DEADZONE) / (1 - TILT_DEADZONE), 0, 1), 1.12);
+  const scale = strength / Math.max(length, .0001);
+  return { x: x * scale, y: y * scale };
+}
 
 function normalizedAxes(x, y) {
   const angle = screen.orientation?.angle ?? window.orientation ?? 0;
@@ -58,37 +80,105 @@ function setMeters(tilt, shake, rotate) {
 function sendMotion(now) {
   if (!socket || socket.readyState !== WebSocket.OPEN || now - lastSentAt < 33) return;
   lastSentAt = now;
-  const x = clamp((filtered.x - baseline.x) / 4.5);
-  const y = clamp((filtered.y - baseline.y) / 4.5);
-  const rotate = clamp(magnitude3(latest.rx, latest.ry, latest.rz) / 240, 0, 1);
+  const x = calibration ? 0 : clamp(tiltOutput.x);
+  const y = calibration ? 0 : clamp(tiltOutput.y);
+  const rotationSpeed = magnitude3(filteredRotation.x, filteredRotation.y, filteredRotation.z);
+  const rotate = clamp((rotationSpeed - 12) / 180, 0, 1);
   setBubble(x, y);
   setMeters(Math.hypot(x, y), latest.shake, rotate);
   socket.send(JSON.stringify({
     type: "motion", seq: ++sequence, time: Date.now(), tilt: [x, y],
     acceleration: [latest.x, latest.y, latest.z], shake: latest.shake,
-    rotation: [latest.rx, latest.ry, latest.rz]
+    rotation: [filteredRotation.x, filteredRotation.y, filteredRotation.z]
   }));
 }
 
 function onDeviceMotion(event) {
   const gravity = event.accelerationIncludingGravity;
   if (!gravity || gravity.x == null || gravity.y == null) return;
-  const axes = normalizedAxes(gravity.x, gravity.y);
-  filtered.x += (axes.x - filtered.x) * .22;
-  filtered.y += (axes.y - filtered.y) * .22;
+  const now = performance.now();
+  const dt = lastMotionAt ? clamp((now - lastMotionAt) / 1000, .004, .1) : 1 / 60;
+  lastMotionAt = now;
+  const gx = finite(gravity.x), gy = finite(gravity.y), gz = finite(gravity.z);
+  const axes = normalizedAxes(gx, gy);
+
+  if (!baselineReady) {
+    filtered = { ...axes };
+    baseline = { ...axes };
+    gravityEstimate = { x: gx, y: gy, z: gz };
+    baselineReady = true;
+  } else {
+    const tiltBlend = responseBlend(TILT_FILTER_RESPONSE, dt);
+    filtered.x += (axes.x - filtered.x) * tiltBlend;
+    filtered.y += (axes.y - filtered.y) * tiltBlend;
+  }
+
+  if (calibration) {
+    calibration.x += filtered.x;
+    calibration.y += filtered.y;
+    calibration.samples += 1;
+    if (now >= calibration.endsAt && calibration.samples >= 4) {
+      baseline.x = calibration.x / calibration.samples;
+      baseline.y = calibration.y / calibration.samples;
+      calibration = null;
+      tiltOutput = { x: 0, y: 0 };
+      elements.calibrateButton.disabled = false;
+      elements.motionHint.textContent = "Calibrated — neutral is locked in";
+      setTimeout(() => elements.motionHint.textContent = "Motion connected", 1200);
+    }
+  }
+
+  const desiredTilt = shapedTilt((filtered.x - baseline.x) / TILT_RANGE, (filtered.y - baseline.y) / TILT_RANGE);
+  const outputBlend = responseBlend(TILT_OUTPUT_RESPONSE, dt);
+  tiltOutput.x += (desiredTilt.x - tiltOutput.x) * outputBlend;
+  tiltOutput.y += (desiredTilt.y - tiltOutput.y) * outputBlend;
 
   const linear = event.acceleration;
-  const ax = linear?.x ?? gravity.x - previousGravity.x;
-  const ay = linear?.y ?? gravity.y - previousGravity.y;
-  const az = linear?.z ?? gravity.z - previousGravity.z;
-  previousGravity = { x: gravity.x, y: gravity.y, z: gravity.z };
-  const impulse = clamp((magnitude3(ax || 0, ay || 0, az || 0) - 1.5) / 11, 0, 1);
+  const gravityBlend = responseBlend(4.5, dt);
+  gravityEstimate.x += (gx - gravityEstimate.x) * gravityBlend;
+  gravityEstimate.y += (gy - gravityEstimate.y) * gravityBlend;
+  gravityEstimate.z += (gz - gravityEstimate.z) * gravityBlend;
+  const ax = finite(linear?.x ?? gx - gravityEstimate.x);
+  const ay = finite(linear?.y ?? gy - gravityEstimate.y);
+  const az = finite(linear?.z ?? gz - gravityEstimate.z);
+  const impulse = clamp((magnitude3(ax, ay, az) - 1.0) / 8.5, 0, 1);
+  const shake = Math.max(impulse, latest.shake * Math.exp(-SHAKE_DECAY * dt));
+
+  const rotation = event.rotationRate;
+  const rotationBlend = responseBlend(ROTATION_FILTER_RESPONSE, dt);
+  const rx = clamp(finite(rotation?.alpha), -720, 720);
+  const ry = clamp(finite(rotation?.beta), -720, 720);
+  const rz = clamp(finite(rotation?.gamma), -720, 720);
+  filteredRotation.x += (rx - filteredRotation.x) * rotationBlend;
+  filteredRotation.y += (ry - filteredRotation.y) * rotationBlend;
+  filteredRotation.z += (rz - filteredRotation.z) * rotationBlend;
+
   latest = {
-    x: ax || 0, y: ay || 0, z: az || 0,
-    rx: event.rotationRate?.alpha || 0, ry: event.rotationRate?.beta || 0, rz: event.rotationRate?.gamma || 0,
-    shake: Math.max(impulse, latest.shake * .78)
+    x: ax, y: ay, z: az,
+    rx: filteredRotation.x, ry: filteredRotation.y, rz: filteredRotation.z,
+    shake
   };
-  sendMotion(performance.now());
+  sendMotion(now);
+}
+
+function beginCalibration() {
+  if (!baselineReady) {
+    elements.motionHint.textContent = "Waiting for the motion sensor…";
+    return;
+  }
+  calibration = { x: 0, y: 0, samples: 0, endsAt: performance.now() + 450 };
+  tiltOutput = { x: 0, y: 0 };
+  elements.calibrateButton.disabled = true;
+  elements.motionHint.textContent = "Hold still for half a second…";
+  setBubble(0, 0);
+}
+
+function rebaseForOrientation() {
+  if (!baselineReady) return;
+  baseline = { ...filtered };
+  tiltOutput = { x: 0, y: 0 };
+  elements.motionHint.textContent = "Screen rotated — neutral reset";
+  setTimeout(() => elements.motionHint.textContent = "Motion connected", 1200);
 }
 
 async function enableMotion() {
@@ -184,11 +274,11 @@ elements.joinButton.addEventListener("click", async () => {
 });
 
 elements.calibrateButton.addEventListener("click", () => {
-  baseline = { x: filtered.x, y: filtered.y };
-  setBubble(0, 0);
-  elements.motionHint.textContent = "Calibrated! Hold this position.";
-  setTimeout(() => elements.motionHint.textContent = "Motion connected", 1000);
+  beginCalibration();
 });
+
+screen.orientation?.addEventListener?.("change", rebaseForOrientation);
+window.addEventListener("orientationchange", rebaseForOrientation);
 
 elements.leaderButton.addEventListener("click", () => {
   if (!isLeader || !leaderCommand || socket?.readyState !== WebSocket.OPEN) return;
@@ -197,5 +287,8 @@ elements.leaderButton.addEventListener("click", () => {
 });
 
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && wakeLock?.released !== false) requestWakeLock();
+  if (document.visibilityState === "visible") {
+    lastMotionAt = 0;
+    if (wakeLock?.released !== false) requestWakeLock();
+  }
 });
