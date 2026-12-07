@@ -45,8 +45,6 @@ The desktop host remains the authority for game state and scoring. Phones send m
 - Sound effects, phone vibration on countdown, GO and scoring, and up to eight players per room.
 - Headless Godot tests for each game and the party flow, plus Node tests for the relay.
 
-Milestone 4 write-ups: [reflection](docs/milestone-4/reflection.md) · [usability report](docs/milestone-4/usability-report.md) · [video plan](docs/milestone-4/video-plan.md)
-
 ## How it works
 
 ```text
