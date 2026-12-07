@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7")
 [autoload]
 
 PartySession="*res://party motion/scripts/party_session.gd"
+Sfx="*res://party motion/scripts/sfx.gd"
 
 [display]
 

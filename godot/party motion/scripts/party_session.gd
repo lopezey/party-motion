@@ -16,12 +16,30 @@ var transitioning := false
 var socket := WebSocketPeer.new()
 var room_request := HTTPRequest.new()
 var qr_request := HTTPRequest.new()
-const PARTY_GAMES := ["res://party motion/scenes/motion_munch.tscn", "res://party motion/scenes/shake_sprint.tscn"]
+## Every minigame. The lobby picker chooses which ones tonight's party plays.
+const CATALOG := [
+	{"id": "munch", "accent": Color("b7ed72"), "title": "MOTION MUNCH", "motion": "TILT TO STEER", "scene": "res://party motion/scenes/motion_munch.tscn"},
+	{"id": "sprint", "accent": Color("ffb84d"), "title": "SHAKE SPRINT", "motion": "SHAKE TO RUN", "scene": "res://party motion/scenes/shake_sprint.tscn"},
+	{"id": "balance", "accent": Color("59d6ff"), "title": "SLIME BALANCE", "motion": "TILT LEFT / RIGHT", "scene": "res://party motion/scenes/slime_balance.tscn"},
+	{"id": "freeze", "accent": Color("9fd8ff"), "title": "FREEZE DANCE", "motion": "DANCE, THEN FREEZE", "scene": "res://party motion/scenes/freeze_dance.tscn"},
+	{"id": "peekaboo", "accent": Color("b29aee"), "title": "PEEKABOO", "motion": "FLIP FACE DOWN", "scene": "res://party motion/scenes/peekaboo.tscn"},
+	{"id": "hot", "accent": Color("ff6b5c"), "title": "HOT SLIME", "motion": "SHAKE TO PASS", "scene": "res://party motion/scenes/hot_slime.tscn"},
+	{"id": "slalom", "accent": Color("7fe3d0"), "title": "SLIME SLALOM", "motion": "TILT TO STEER", "scene": "res://party motion/scenes/slime_slalom.tscn"},
+	{"id": "crank", "accent": Color("ff8fc8"), "title": "BALLOON CRANK", "motion": "TWIST TO PUMP", "scene": "res://party motion/scenes/balloon_crank.tscn"},
+	{"id": "beat", "accent": Color("ffd84d"), "title": "BEAT SHAKE", "motion": "SHAKE ON THE BEAT", "scene": "res://party motion/scenes/beat_shake.tscn"},
+	{"id": "toss", "accent": Color("8cf28a"), "title": "SLIME TOSS", "motion": "TILT, THEN FLICK", "scene": "res://party motion/scenes/slime_toss.tscn"},
+]
+const DEFAULT_PICKS := 4
+## Games picked in the lobby, in play order.
+var picked: Array = []
+## The picks frozen when a party starts, so lobby changes never shift a live party.
+var party_order: Array = []
 var party_running := false
 var party_final := false
 var round_index := 0
 var party_scores: Dictionary = {}
 var recorded_rounds: Dictionary = {}
+var curtain := ColorRect.new()
 
 
 func _ready() -> void:
@@ -35,6 +53,72 @@ func _ready() -> void:
 	qr_request.timeout = 15
 	room_request.request_completed.connect(_on_room_created)
 	qr_request.request_completed.connect(_on_qr_loaded)
+	# A curtain that lifts whenever a new screen loads, so swaps never pop.
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	curtain.color = Color(0.06, 0.04, 0.13, 1)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	curtain.modulate.a = 0.0
+	layer.add_child(curtain)
+	get_tree().scene_changed.connect(_on_scene_changed)
+	shuffle_picks()
+
+
+func game_info(id: String) -> Dictionary:
+	for game in CATALOG:
+		if game["id"] == id:
+			return game
+	return {}
+
+
+## Pick a fresh random set for tonight's party.
+func shuffle_picks(count := DEFAULT_PICKS) -> void:
+	var ids: Array = []
+	for game in CATALOG:
+		ids.append(game["id"])
+	ids.shuffle()
+	picked = ids.slice(0, clampi(count, 1, ids.size()))
+	changed.emit()
+
+
+## Add a game to the end of the party, or take it out. The party never empties.
+func toggle_pick(id: String) -> bool:
+	if game_info(id).is_empty():
+		return false
+	if picked.has(id):
+		if picked.size() <= 1:
+			return false
+		picked.erase(id)
+	else:
+		picked.append(id)
+	changed.emit()
+	return true
+
+
+func picked_titles() -> Array:
+	var titles: Array = []
+	for id in picked:
+		titles.append(game_info(id)["title"])
+	return titles
+
+
+func party_length() -> int:
+	return party_order.size() if party_running else picked.size()
+
+
+func title_at(index: int) -> String:
+	var order: Array = party_order if party_running else picked
+	return game_info(order[index])["title"] if index >= 0 and index < order.size() else ""
+
+
+func _on_scene_changed() -> void:
+	curtain.modulate.a = 1.0
+	create_tween().tween_property(curtain, "modulate:a", 0.0, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var sfx := get_node_or_null("/root/Sfx")
+	if sfx:
+		sfx.play("whoosh")
 
 
 ## The shared-screen button and leader's phone use the same phase-specific command.
@@ -144,6 +228,9 @@ func handle_message(message: Dictionary) -> void:
 				start_party()
 			elif is_instance_valid(active_game):
 				active_game.handle_command(command, players)
+		"action":
+			if connected and is_instance_valid(active_game) and active_game.has_method("handle_action"):
+				active_game.handle_action(str(message.get("playerId", "")), str(message.get("action", "")))
 		"motion":
 			if is_instance_valid(active_game):
 				active_game.apply_motion_packet(message)
@@ -179,6 +266,7 @@ func start_party() -> void:
 func restart_party() -> void:
 	if transitioning or not connected or online_count() == 0:
 		return
+	party_order = picked.duplicate()
 	party_running = true
 	party_final = false
 	round_index = 0
@@ -192,7 +280,7 @@ func restart_party() -> void:
 
 func load_party_round() -> void:
 	transitioning = true
-	if get_tree().change_scene_to_file(PARTY_GAMES[round_index]) != OK:
+	if get_tree().change_scene_to_file(game_info(party_order[round_index])["scene"]) != OK:
 		transitioning = false
 		show_error("Could not load the next minigame.")
 
@@ -231,7 +319,7 @@ func record_round(participants: Dictionary) -> void:
 func advance_party() -> void:
 	if transitioning or not recorded_rounds.has(round_index):
 		return
-	if round_index + 1 < PARTY_GAMES.size():
+	if round_index + 1 < party_length():
 		round_index += 1
 		load_party_round()
 	else:
@@ -252,18 +340,22 @@ func ranked_party_ids() -> Array:
 func decorate_game_state(state: Dictionary, id: String, results: bool) -> Dictionary:
 	if not party_running:
 		return state
-	state["roundLabel"] = "ROUND %d OF 2 / %s" % [round_index + 1, "SHAKE SPRINT" if round_index == 1 else "MOTION MUNCH"]
+	state["roundLabel"] = "ROUND %d OF %d / %s" % [round_index + 1, party_length(), title_at(round_index)]
 	state["crowns"] = party_scores.get(id, {}).get("crowns", 0)
 	state["points"] = party_scores.get(id, {}).get("points", 0)
 	if results:
-		state["hostCommand"] = "play_again" if party_final else "next_round" if round_index == 0 else "show_final"
-		state["hostButtonLabel"] = "PLAY AGAIN" if party_final else "NEXT: SHAKE SPRINT" if round_index == 0 else "PARTY RESULTS"
+		state["hostCommand"] = "play_again" if party_final else next_round_command()
+		state["hostButtonLabel"] = "PLAY AGAIN" if party_final else "NEXT: " + title_at(round_index + 1) if round_index + 1 < party_length() else "PARTY RESULTS"
 		state["hostButtonEnabled"] = online_count() > 0
 		if party_final:
 			state["roundLabel"] = "PARTY RESULTS"
 			state["title"] = "%d crowns / %d points" % [state["crowns"], state["points"]]
 			state["instructions"] = "Most crowns wins. Placement points break ties. Check the shared screen for the champion!"
 	return state
+
+
+func next_round_command() -> String:
+	return "next_round" if round_index + 1 < party_length() else "show_final"
 
 
 func return_to_lobby() -> void:
@@ -285,7 +377,7 @@ func controller_state(id: String) -> Dictionary:
 		return state
 	return {
 		"game": "lobby", "roundLabel": "LOBBY", "title": "You're in!",
-		"instructions": "Watch the shared screen. Calibrate when ready.",
+		"instructions": "Tonight: %s. Calibrate while you wait." % ", ".join(picked_titles()),
 		"crowns": 0, "points": 0, "hostCommand": "start_party",
 		"hostButtonLabel": "START PARTY",
 		"hostButtonEnabled": connected and online_count() > 0 and not transitioning

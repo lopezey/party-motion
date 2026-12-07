@@ -9,7 +9,7 @@ const elements = {
   bubble: document.querySelector("#bubble"), tiltMeter: document.querySelector("#tiltMeter"),
   shakeMeter: document.querySelector("#shakeMeter"), rotateMeter: document.querySelector("#rotateMeter"),
   calibrateButton: document.querySelector("#calibrateButton"), leaderControls: document.querySelector("#leaderControls"),
-  leaderButton: document.querySelector("#leaderButton"),
+  leaderButton: document.querySelector("#leaderButton"), readyButton: document.querySelector("#readyButton"),
   roleBadge: document.querySelector("#roleBadge"), roleHint: document.querySelector("#roleHint"),
   setupCard: document.querySelector("#setupCard"), setupTitle: document.querySelector("#setupTitle"),
   calibrationProgress: document.querySelector("#calibrationProgress"),
@@ -44,6 +44,38 @@ let orientationPending = false;
 let sensorPaused = false;
 let hostButtonEnabled = false;
 let controllerMode = "lobby";
+let lastPoints = null;
+let lastCue = "";
+let alertTimer;
+// Which sign of gravity z means "screen up" on this phone (iOS and Android differ).
+let faceSign = 0;
+let faceDown = false;
+let lastCrowns = null;
+let lastTitle = "";
+// Host-confirmed (or optimistically tapped) ready state for the minigame intro.
+let readyState = false;
+// Set when "Calibrate and ready" was tapped: ready is sent once calibration ends.
+let pendingReady = false;
+// False for spectators; older hosts omit it, so the button defaults to shown.
+let canReady = true;
+
+// The seven newer games send their catalog id as the mode, plus "<id>_tutorial".
+const NEW_GAMES = ["freeze", "peekaboo", "hot", "slalom", "crank", "beat", "toss"];
+const PLAY_MODES = ["tilt", "shake", "balance", ...NEW_GAMES];
+const TUTORIAL_MODES = ["tutorial", "shake_tutorial", "balance_tutorial", ...NEW_GAMES.map((id) => `${id}_tutorial`)];
+// One vibration per game event, so players feel what happened without looking down.
+const CUE_BUZZ = {
+  dance: 40, freeze: 450, slip: [60, 40, 60, 40, 200],
+  stir: [80, 60, 80], caught: [300, 80, 300],
+  hot: [90, 70, 90, 70, 90], pass: 30, pop: 600,
+  gate: 25, miss: 15, crash: 220,
+  perfect: 35, good: 20,
+  bell: 80, throw: 40, land: 30, bullseye: [60, 40, 60, 40, 140]
+};
+// Events that also flash the whole phone screen.
+const CUE_FLASH = ["freeze", "slip", "stir", "caught", "pop", "crash", "bullseye"];
+// Peekaboo: gravity along the screen axis (m/s²) that counts as flipped, with hysteresis.
+const FACE_FLIP = 3;
 
 const TILT_RANGE = 4.8;
 const TILT_DEADZONE = 0.055;
@@ -74,13 +106,60 @@ function normalizedAxes(x, y) {
   return { x, y };
 }
 
+// Haptics are a bonus: unsupported browsers (iOS Safari) simply ignore them.
+function buzz(pattern) {
+  try { navigator.vibrate?.(pattern); } catch { /* Optional enhancement. */ }
+}
+
+// Restart a one-shot CSS animation on an element.
+function pulse(element, className) {
+  if (!element?.classList) return;
+  element.classList.remove(className);
+  void element.offsetWidth;
+  element.classList.add(className);
+}
+
+function gameFamily(mode, label = "", family = "") {
+  if (family && mode !== "results") return family;
+  // The shared countdown/results modes borrow the color of the round they belong to.
+  if (mode === "countdown" && label.includes("SHAKE")) return "shake";
+  if (mode === "countdown" && label.includes("BALANCE")) return "balance";
+  if (mode.startsWith("shake")) return "shake";
+  if (mode.startsWith("balance")) return "balance";
+  if (mode === "results") return "results";
+  if (["tilt", "tutorial", "countdown"].includes(mode)) return "munch";
+  return "lobby";
+}
+
+// Feedback for moments the player should feel without looking at the phone.
+function celebrate(message, mode, previousMode) {
+  if (mode === "countdown" && message.title !== lastTitle) {
+    buzz(35);
+    pulse(elements.gameTitle, "beat");
+  }
+  if (PLAY_MODES.includes(mode) && previousMode === "countdown") {
+    buzz([90, 50, 90]);
+    pulse(elements.gameTitle, "beat");
+  }
+  if (Number.isFinite(message.points) && lastPoints !== null && message.points > lastPoints) {
+    pulse(elements.points.parentElement, "bump");
+    if (mode === "tilt") buzz(30);
+  }
+  if (mode === "balance" && message.title === "BALANCED!" && lastTitle !== "BALANCED!") buzz(20);
+  if (Number.isFinite(message.crowns) && lastCrowns !== null && message.crowns > lastCrowns) {
+    pulse(elements.crowns.parentElement, "bump");
+  }
+  if (mode === "results" && previousMode !== "results") buzz([60, 60, 60, 60, 180]);
+}
+
 function setBubble(x, y) {
-  if (["shake", "shake_tutorial"].includes(controllerMode)) {
+  if (["shake", "shake_tutorial", "hot", "hot_tutorial", "beat", "beat_tutorial", "freeze", "freeze_tutorial"].includes(controllerMode)) {
     elements.bubble.style.transform = `scale(${1 + latest.shake * .35})`;
     return;
   }
   const maxX = elements.motionPanel.clientWidth * .29;
   const maxY = elements.motionPanel.clientHeight * .25;
+  if (["balance", "balance_tutorial", "slalom", "slalom_tutorial"].includes(controllerMode)) y = 0;
   elements.bubble.style.transform = `translate(${x * maxX}px, ${y * maxY}px)`;
 }
 
@@ -98,7 +177,8 @@ function sendMotion(now) {
   const rotationSpeed = magnitude3(filteredRotation.x, filteredRotation.y, filteredRotation.z);
   const rotate = clamp((rotationSpeed - 12) / 180, 0, 1);
   setBubble(x, y);
-  setMeters(Math.hypot(x, y), latest.shake, rotate);
+  elements.motionPanel.style.setProperty("--energy", latest.shake.toFixed(2));
+  setMeters(["balance", "balance_tutorial"].includes(controllerMode) ? Math.abs(x) : Math.hypot(x, y), latest.shake, rotate);
   socket.send(JSON.stringify({
     type: "motion", seq: ++sequence, time: Date.now(), tilt: [x, y],
     acceleration: [latest.x, latest.y, latest.z], shake: latest.shake,
@@ -157,11 +237,18 @@ function onDeviceMotion(event) {
       calibration = null;
       calibrated = true;
       tiltOutput = { x: 0, y: 0 };
+      // Players calibrate screen-up, so the current gravity sign means "face up".
+      faceSign = Math.sign(gravityEstimate.z) || 1;
+      faceDown = false;
       elements.calibrateButton.disabled = false;
       elements.calibrateButton.textContent = "Recalibrate";
       elements.setupCard.dataset.state = "ready";
       elements.setupTitle.textContent = "Ready to move";
       elements.calibrationStatus.textContent = "Calibrated — this is your neutral position";
+      if (pendingReady) {
+        pendingReady = false;
+        sendReady(true);
+      }
       elements.motionHint.textContent = "Tilt gently to move. Return to neutral to stop.";
       updateLeaderControls();
     }
@@ -197,7 +284,41 @@ function onDeviceMotion(event) {
     rx: filteredRotation.x, ry: filteredRotation.y, rz: filteredRotation.z,
     shake
   };
+  checkFace();
   sendMotion(now);
+}
+
+// Peekaboo: report screen-up / screen-down flips to the TV as actions.
+function checkFace() {
+  if (!calibrated || !faceSign || !controllerMode.startsWith("peekaboo")) return;
+  const up = gravityEstimate.z * faceSign;
+  if (!faceDown && up < -FACE_FLIP) setFace(true);
+  else if (faceDown && up > FACE_FLIP) setFace(false);
+}
+
+function setFace(down) {
+  faceDown = down;
+  sendFace();
+  buzz(20);
+}
+
+function sendFace() {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify({ type: "action", action: faceDown ? "face_down" : "face_up" }));
+}
+
+// Feel (and see) one-shot game events: freeze, caught, pass, pop, perfect…
+function handleCue(cue) {
+  if (!cue || cue === lastCue) return;
+  lastCue = cue;
+  const name = cue.split(":")[0];
+  if (CUE_BUZZ[name]) buzz(CUE_BUZZ[name]);
+  pulse(elements.gameTitle, "beat");
+  if (CUE_FLASH.includes(name)) {
+    clearTimeout(alertTimer);
+    elements.controllerView.dataset.alert = name;
+    alertTimer = setTimeout(() => { delete elements.controllerView.dataset.alert; }, 900);
+  }
 }
 
 function beginCalibration() {
@@ -214,6 +335,7 @@ function beginCalibration() {
   elements.calibrationStatus.textContent = "Finding your neutral position…";
   elements.calibrateButton.disabled = true;
   elements.motionHint.textContent = "Keep this comfortable angle until the bar fills";
+  releaseReady();
   updateLeaderControls();
   setBubble(0, 0);
 }
@@ -229,6 +351,7 @@ function rebaseForOrientation() {
   elements.calibrationProgress.value = 0;
   elements.calibrationStatus.textContent = "Screen rotated — please calibrate again";
   tiltOutput = { x: 0, y: 0 };
+  releaseReady();
   updateLeaderControls();
 }
 
@@ -254,12 +377,73 @@ function applyControllerState(message) {
   elements.gameInstruction.textContent = message.instructions || "Watch the shared screen.";
   if (Number.isFinite(message.crowns)) elements.crowns.textContent = message.crowns;
   if (Number.isFinite(message.points)) elements.points.textContent = message.points;
+  const previousMode = controllerMode;
   elements.motionPanel.dataset.mode = message.game || "lobby";
   controllerMode = message.game || "lobby";
+  elements.controllerView.dataset.mode = controllerMode;
+  elements.controllerView.dataset.game = gameFamily(controllerMode, message.roundLabel || "", message.family || "");
+  // Hot Slime: the holder's whole phone turns red until they pass it.
+  elements.controllerView.dataset.hot = String(controllerMode === "hot" && (message.title || "").startsWith("YOU HAVE IT"));
+  celebrate(message, controllerMode, previousMode);
+  handleCue(message.cue);
+  if (controllerMode.startsWith("peekaboo") && !previousMode.startsWith("peekaboo")) sendFace();
+  lastTitle = message.title || "";
+  if (Number.isFinite(message.points)) lastPoints = message.points;
+  if (Number.isFinite(message.crowns)) lastCrowns = message.crowns;
+  if (calibrated && !calibration && ["balance", "balance_tutorial"].includes(controllerMode)) {
+    elements.motionHint.textContent = "Left / right only — follow the zone on the shared screen";
+  } else if (calibrated && !calibration && controllerMode.startsWith("peekaboo")) {
+    elements.motionHint.textContent = faceDown ? "Hidden — flip back up to collect" : "Screen up collects — flip face down to hide";
+  }
+  if (typeof message.ready === "boolean") readyState = message.ready;
+  canReady = message.canReady !== false;
+  if (!TUTORIAL_MODES.includes(controllerMode)) {
+    readyState = false;
+    pendingReady = false;
+  }
+  updateReadyButton();
   leaderCommand = message.hostCommand || "";
   elements.leaderButton.textContent = message.hostButtonLabel || "Waiting for host";
   hostButtonEnabled = Boolean(message.hostButtonEnabled);
   updateLeaderControls();
+}
+
+function updateReadyButton() {
+  const button = elements.readyButton;
+  button.classList.toggle("hidden", !canReady || !TUTORIAL_MODES.includes(controllerMode));
+  button.dataset.ready = String(readyState && calibrated);
+  if (calibration) button.textContent = "Hold still…";
+  else if (!calibrated) button.textContent = "Calibrate and ready";
+  else button.textContent = readyState ? "✓ You're ready" : "Ready";
+}
+
+function sendReady(value) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  readyState = value;
+  socket.send(JSON.stringify({ type: "action", action: value ? "ready" : "unready" }));
+  if (value) buzz(25);
+  updateReadyButton();
+}
+
+// Calibration was lost or restarted: a ready player must not count as ready
+// with a dead neutral position. Ready is re-sent once calibration finishes.
+function releaseReady() {
+  if (readyState && TUTORIAL_MODES.includes(controllerMode)) {
+    sendReady(false);
+    pendingReady = true;
+  }
+  updateReadyButton();
+}
+
+function onReadyTap() {
+  if (!canReady || !TUTORIAL_MODES.includes(controllerMode) || calibration) return;
+  if (!calibrated) {
+    pendingReady = true;
+    beginCalibration();
+    updateReadyButton();
+    return;
+  }
+  sendReady(!readyState);
 }
 
 function applyLeaderStatus(value) {
@@ -275,7 +459,7 @@ function updateLeaderControls() {
   elements.roleHint.textContent = isLeader
     ? needsCalibration ? "Calibrate your phone, then start when everyone is ready." : "You control the party. Check everyone is ready before starting."
     : "The party leader starts the round. Calibrate while you wait.";
-  elements.setupCard.classList.toggle("hidden", calibrated && ["tilt", "shake", "countdown"].includes(controllerMode));
+  elements.setupCard.classList.toggle("hidden", calibrated && (PLAY_MODES.includes(controllerMode) || controllerMode === "countdown"));
 }
 
 function connect(room, name) {
@@ -287,6 +471,7 @@ function connect(room, name) {
   const url = `${protocol}//${location.host}/ws?role=controller&room=${encodeURIComponent(room)}&name=${encodeURIComponent(name)}&resume=${encodeURIComponent(resume)}`;
   socket = new WebSocket(url);
   socket.addEventListener("open", () => {
+    elements.controllerView.dataset.connection = "open";
     elements.statusText.textContent = "Connected";
     document.querySelector(".status-dot").style.background = "#8cf28a";
     updateLeaderControls();
@@ -306,6 +491,7 @@ function connect(room, name) {
     }
   });
   socket.addEventListener("close", () => {
+    elements.controllerView.dataset.connection = "lost";
     elements.statusText.textContent = "Reconnecting…";
     document.querySelector(".status-dot").style.background = "#ffd15c";
     elements.roleHint.textContent = "Reconnecting automatically. Keep this page open.";
@@ -341,6 +527,23 @@ elements.joinButton.addEventListener("click", async () => {
   }
 });
 
+// Room codes are always six letters/numbers: clean up typing and paste as it happens.
+elements.room.addEventListener("input", () => {
+  const cleaned = elements.room.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (cleaned !== elements.room.value) elements.room.value = cleaned;
+  elements.room.dataset.complete = String(cleaned.length === 6);
+  if (cleaned.length === 6 && !elements.name.value) elements.name.focus();
+});
+elements.room.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") elements.name.focus();
+});
+elements.name.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") elements.joinButton.click();
+});
+elements.room.dataset.complete = String(elements.room.value.length === 6);
+
+elements.readyButton.addEventListener("click", onReadyTap);
+
 elements.calibrateButton.addEventListener("click", () => {
   beginCalibration();
 });
@@ -357,6 +560,8 @@ elements.leaderButton.addEventListener("click", () => {
 // A permission grant does not guarantee readings (background tabs and some
 // embedded browsers suspend sensors). Give a recoverable status, not success.
 setInterval(() => {
+  // Re-send the Peekaboo face state in case an action was lost on the way.
+  if (controllerMode === "peekaboo" && calibrated) sendFace();
   if (!motionEnabled || document.visibilityState !== "visible") return;
   if (!lastMotionAt || performance.now() - lastMotionAt > 2000) {
     sensorPaused = true;
@@ -367,6 +572,7 @@ setInterval(() => {
     calibrated = false;
     elements.calibrationProgress.value = 0;
     elements.setupCard.dataset.state = "needed";
+    releaseReady();
     updateLeaderControls();
   }
 }, 1000);

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bmyiiw1majf3e"
+path="res://.godot/imported/horn.ogg-b74be89d7a28a0d4ade880fe407fb068.oggvorbisstr"
+
+[deps]
+
+source_file="res://party motion/assets/sfx/horn.ogg"
+dest_files=["res://.godot/imported/horn.ogg-b74be89d7a28a0d4ade880fe407fb068.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

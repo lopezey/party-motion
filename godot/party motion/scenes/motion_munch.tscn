@@ -1,29 +1,63 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://party motion/scripts/motion_munch.gd" id="5_game"]
+[ext_resource type="Script" path="res://party motion/scripts/backdrop.gd" id="6_backdrop"]
+[ext_resource type="Script" path="res://party motion/scripts/fx_layer.gd" id="7_fx"]
+[ext_resource type="Script" path="res://party motion/scripts/score_chips.gd" id="8_chips"]
+[ext_resource type="Script" path="res://party motion/scripts/podium.gd" id="9_podium"]
+[ext_resource type="Script" path="res://party motion/scripts/tutorial_demo.gd" id="10_demo"]
+[ext_resource type="Script" path="res://party motion/scripts/sticker_style.gd" id="sticker"]
+[ext_resource type="Script" path="res://party motion/scripts/ready_row.gd" id="11_ready_row"]
+[ext_resource type="PackedScene" path="res://party motion/scenes/ready_slot.tscn" id="12_ready_slot"]
+[ext_resource type="PackedScene" path="res://party motion/scenes/party_host.tscn" id="13_host"]
 
 [sub_resource type="SystemFont" id="DisplayFont"]
-font_names = PackedStringArray("Arial Black", "Arial")
+font_names = PackedStringArray("Luckiest Guy", "Arial Black", "Arial")
 font_weight = 900
 subpixel_positioning = 0
 
-[sub_resource type="StyleBoxFlat" id="Play"]
-bg_color = Color(0.08, 0.14, 0.13, 1)
-border_width_bottom = 5
-border_color = Color(0.05, 0.09, 0.08, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBox" id="Pill"]
+script = ExtResource("sticker")
+fill = Color(1, 1, 1, 1)
+radius = 26
+padding = Vector2(18, 0)
 
-[sub_resource type="StyleBoxFlat" id="PlayHover"]
-bg_color = Color(0.16, 0.29, 0.24, 1)
-border_width_bottom = 5
-border_color = Color(0.05, 0.09, 0.08, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[sub_resource type="StyleBoxEmpty" id="Bar"]
+
+
+[sub_resource type="StyleBox" id="Badge"]
+script = ExtResource("sticker")
+fill = Color(1, 0.36, 0.54, 1)
+radius = 20
+border_width = 6
+
+[sub_resource type="StyleBox" id="Ghost"]
+script = ExtResource("sticker")
+fill = Color(1, 1, 1, 1)
+radius = 16
+border_width = 5
+padding = Vector2(14, 2)
+
+[sub_resource type="StyleBox" id="GhostHover"]
+script = ExtResource("sticker")
+fill = Color(1, 0.94, 0.75, 1)
+radius = 16
+border_width = 5
+padding = Vector2(14, 2)
+
+[sub_resource type="StyleBox" id="Play"]
+script = ExtResource("sticker")
+fill = Color(0.72, 0.93, 0.45, 1)
+radius = 16
+border_width = 5
+padding = Vector2(14, 2)
+
+[sub_resource type="StyleBox" id="PlayHover"]
+script = ExtResource("sticker")
+fill = Color(0.84, 1, 0.62, 1)
+radius = 16
+border_width = 5
+padding = Vector2(14, 2)
 
 [sub_resource type="StyleBoxFlat" id="Focus"]
 bg_color = Color(0, 0, 0, 0)
@@ -31,8 +65,40 @@ border_width_left = 3
 border_width_top = 3
 border_width_right = 3
 border_width_bottom = 3
-border_color = Color(0.91, 0.41, 0.61, 1)
+border_color = Color(1, 0.85, 0.3, 1)
 
+[sub_resource type="StyleBox" id="PlayDisabled"]
+script = ExtResource("sticker")
+fill = Color(0.66, 0.64, 0.75, 1)
+radius = 16
+border_width = 5
+padding = Vector2(14, 2)
+shadow_color = Color(0, 0, 0, 0.12)
+
+[sub_resource type="StyleBox" id="Card"]
+script = ExtResource("sticker")
+fill = Color(1, 1, 1, 1)
+radius = 26
+border_width = 0
+padding = Vector2(28, 18)
+shadow_offset = Vector2(7, 9)
+
+[sub_resource type="StyleBox" id="TagSticker"]
+script = ExtResource("sticker")
+fill = Color(1, 0.36, 0.54, 1)
+radius = 14
+border_width = 4
+outline_width = 2
+padding = Vector2(12, 2)
+shadow_offset = Vector2(3, 4)
+
+[sub_resource type="StyleBox" id="TitleSticker"]
+script = ExtResource("sticker")
+fill = Color(1, 0.85, 0.3, 1)
+radius = 22
+border_width = 8
+padding = Vector2(24, 2)
+shadow_offset = Vector2(7, 9)
 
 [node name="MotionMunch" type="Control"]
 layout_mode = 3
@@ -47,9 +113,27 @@ script = ExtResource("5_game")
 layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -40.0
+offset_right = 40.0
+offset_bottom = 40.0
 mouse_filter = 2
-color = Color(8.4228816e-08, 0.08084064, 0.028473623, 1)
+color = Color(0.04, 0.18, 0.12, 1)
 
+[node name="Backdrop" type="Control" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -40.0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+script = ExtResource("6_backdrop")
+tint_a = Color(0.04, 0.36, 0.27, 1)
+tint_b = Color(0.45, 0.78, 0.3, 1)
+tint_c = Color(0.13, 0.6, 0.62, 1)
+tint_d = Color(1, 0.85, 0.3, 1)
 
 [node name="Arena" type="Control" parent="."]
 anchor_right = 1.0
@@ -65,7 +149,7 @@ visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-color = Color(0.06, 0.15, 0.12, 1)
+color = Color(0, 0, 0, 0)
 
 [node name="Snacks" type="Node2D" parent="Arena"]
 
@@ -76,47 +160,93 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="Heading" type="Label" parent="Arena/Tutorial"]
+anchor_left = 0.38
 anchor_right = 1.0
-offset_left = 30.0
-offset_top = 42.0
+offset_top = 20.0
 offset_right = -30.0
-offset_bottom = 96.0
+offset_bottom = 74.0
 theme_override_fonts/font = SubResource("DisplayFont")
-theme_override_font_sizes/font_size = 34
-theme_override_colors/font_color = Color(0.94, 0.54, 0.7, 1)
+theme_override_font_sizes/font_size = 38
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.02, 0.08, 1)
+theme_override_constants/outline_size = 14
 text = "TILT. MUNCH. REPEAT."
-horizontal_alignment = 1
+rotation = -0.02
 
 [node name="Instructions" type="Label" parent="Arena/Tutorial"]
+anchor_left = 0.38
 anchor_right = 1.0
-offset_left = 40.0
-offset_top = 125.0
-offset_right = -40.0
-offset_bottom = 285.0
-theme_override_font_sizes/font_size = 22
+offset_top = 84.0
+offset_right = -30.0
+offset_bottom = 278.0
+theme_override_font_sizes/font_size = 20
+theme_override_constants/line_spacing = 8
 text = "Hold your phone flat and tap Calibrate.\nTilt to steer your wobbly avatar.\nCollect the lime snacks before time runs out.\nMost snacks wins!"
-horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 3
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_styles/normal = SubResource("Card")
+rotation = 0.012
 
 [node name="Goal" type="Label" parent="Arena/Tutorial"]
+anchor_left = 0.38
 anchor_right = 1.0
-offset_left = 30.0
-offset_top = 325.0
+offset_top = 286.0
 offset_right = -30.0
-offset_bottom = 370.0
-theme_override_font_sizes/font_size = 16
-theme_override_colors/font_color = Color(0.25, 0.88, 0.78, 1)
-text = "Your party leader starts the round on their phone."
+offset_bottom = 318.0
+theme_override_font_sizes/font_size = 19
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Tap Ready on your phone. We start when everyone's in."
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
+
+[node name="Demo" type="Control" parent="Arena/Tutorial"]
+anchor_right = 0.34
+anchor_bottom = 1.0
+offset_top = 10.0
+mouse_filter = 2
+script = ExtResource("10_demo")
+accent = Color(1, 0.36, 0.54, 1)
+slime = Color(0.72, 0.93, 0.45, 1)
+
+[node name="ReadyRow" type="HFlowContainer" parent="Arena/Tutorial"]
+anchor_left = 0.38
+anchor_right = 1.0
+offset_top = 326.0
+offset_right = -30.0
+offset_bottom = 432.0
+mouse_filter = 2
+theme_override_constants/h_separation = 3
+theme_override_constants/v_separation = 4
+alignment = 1
+script = ExtResource("11_ready_row")
+
+[node name="PreviewPlayer" parent="Arena/Tutorial/ReadyRow" instance=ExtResource("12_ready_slot")]
+layout_mode = 2
+
+[node name="ReadyCount" type="Label" parent="Arena/Tutorial"]
+anchor_left = 0.38
+anchor_right = 1.0
+offset_top = 434.0
+offset_right = -30.0
+offset_bottom = 462.0
+theme_override_fonts/font = SubResource("DisplayFont")
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
+text = "0 of 0 ready"
 horizontal_alignment = 1
 
 [node name="Countdown" type="Label" parent="Arena"]
 visible = false
 anchor_right = 1.0
 anchor_bottom = 1.0
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 180
 theme_override_fonts/font = SubResource("DisplayFont")
-theme_override_colors/font_color = Color(0.94, 0.54, 0.7, 1)
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.02, 0.08, 1)
+theme_override_constants/outline_size = 26
 text = "3"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -130,75 +260,97 @@ anchor_bottom = 1.0
 [node name="Heading" type="Label" parent="Arena/Results"]
 anchor_right = 1.0
 offset_left = 30.0
-offset_top = 20.0
+offset_top = -6.0
 offset_right = -30.0
-offset_bottom = 70.0
+offset_bottom = 48.0
 theme_override_fonts/font = SubResource("DisplayFont")
-theme_override_font_sizes/font_size = 30
-theme_override_colors/font_color = Color(0.94, 0.54, 0.7, 1)
+theme_override_font_sizes/font_size = 42
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.02, 0.08, 1)
+theme_override_constants/outline_size = 14
 text = "NICE MUNCHING!"
 horizontal_alignment = 1
 
 [node name="Winner" type="Label" parent="Arena/Results"]
 anchor_right = 1.0
 offset_left = 30.0
-offset_top = 78.0
+offset_top = 48.0
 offset_right = -30.0
-offset_bottom = 138.0
-theme_override_font_sizes/font_size = 22
-theme_override_colors/font_color = Color(0.72, 0.93, 0.45, 1)
+offset_bottom = 92.0
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
 horizontal_alignment = 1
 autowrap_mode = 3
 text_overrun_behavior = 3
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 10
+theme_override_fonts/font = SubResource("DisplayFont")
+
+[node name="Podium" type="Control" parent="Arena/Results"]
+anchor_right = 0.58
+anchor_bottom = 1.0
+offset_top = 96.0
+offset_bottom = -4.0
+mouse_filter = 2
+script = ExtResource("9_podium")
 
 [node name="ScoreScroll" type="ScrollContainer" parent="Arena/Results"]
+anchor_left = 0.6
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 40.0
-offset_top = 152.0
-offset_right = -40.0
-offset_bottom = -24.0
+offset_top = 104.0
+offset_right = -14.0
+offset_bottom = -6.0
 horizontal_scroll_mode = 0
 
 [node name="Scores" type="Label" parent="Arena/Results/ScoreScroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 19
+theme_override_constants/line_spacing = 8
 autowrap_mode = 3
-horizontal_alignment = 1
-
-
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_styles/normal = SubResource("Card")
 
 [node name="Tag" type="Label" parent="."]
 offset_left = 48.0
-offset_top = 32.0
+offset_top = 24.0
 offset_right = 548.0
 offset_bottom = 56.0
-theme_override_colors/font_color = Color(0.94, 0.54, 0.7, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 15
 text = "HOW TO PLAY"
+theme_override_styles/normal = SubResource("TagSticker")
+theme_override_fonts/font = SubResource("DisplayFont")
+rotation = -0.04
 
 [node name="Title" type="Label" parent="."]
 offset_left = 48.0
 offset_top = 62.0
-offset_right = 648.0
-offset_bottom = 128.0
+offset_right = 848.0
+offset_bottom = 140.0
 theme_override_fonts/font = SubResource("DisplayFont")
-theme_override_font_sizes/font_size = 48
-theme_override_colors/font_color = Color(0.72, 0.93, 0.45, 1)
+theme_override_font_sizes/font_size = 50
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
 text = "MOTION MUNCH"
+theme_override_styles/normal = SubResource("TitleSticker")
+rotation = -0.025
 
 [node name="Timer" type="Label" parent="."]
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -440.0
-offset_right = -296.0
-offset_top = 72.0
-offset_bottom = 120.0
-theme_override_font_sizes/font_size = 24
-theme_override_colors/font_color = Color(0.25, 0.88, 0.78, 1)
-text = "30 SEC"
-horizontal_alignment = 2
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -90.0
+offset_right = 90.0
+offset_top = 14.0
+offset_bottom = 82.0
+pivot_offset = Vector2(90, 34)
+theme_override_fonts/font = SubResource("DisplayFont")
+theme_override_font_sizes/font_size = 36
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_styles/normal = SubResource("Pill")
+text = "30"
+horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="Scoreboard" type="Label" parent="."]
 anchor_right = 1.0
@@ -206,68 +358,111 @@ offset_left = 48.0
 offset_right = -48.0
 offset_top = 132.0
 offset_bottom = 184.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 16
 text = "Ready for a snack hunt?"
 autowrap_mode = 3
 text_overrun_behavior = 3
 clip_text = true
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 6
+
+[node name="RoomBadge" type="Panel" parent="."]
+layout_mode = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -232.0
+offset_top = 20.0
+offset_right = -32.0
+offset_bottom = 106.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Badge")
+rotation = 0.035
+pivot_offset = Vector2(100, 43)
 
 [node name="RoomCaption" type="Label" parent="."]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -260.0
-offset_top = 28.0
-offset_right = -48.0
+offset_left = -232.0
+offset_top = 30.0
+offset_right = -32.0
 offset_bottom = 50.0
-theme_override_colors/font_color = Color(0.66, 0.77, 0.7, 1)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 12
 text = "ROOM CODE"
-horizontal_alignment = 2
+horizontal_alignment = 1
+rotation = 0.035
+pivot_offset = Vector2(100, 10)
 
 [node name="RoomCode" type="Label" parent="."]
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -260.0
-offset_top = 52.0
-offset_right = -48.0
-offset_bottom = 100.0
+offset_left = -232.0
+offset_top = 50.0
+offset_right = -32.0
+offset_bottom = 98.0
 theme_override_fonts/font = SubResource("DisplayFont")
-theme_override_font_sizes/font_size = 32
-theme_override_colors/font_color = Color(0.72, 0.93, 0.45, 1)
+theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "------"
-horizontal_alignment = 2
+horizontal_alignment = 1
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 10
+rotation = 0.035
+pivot_offset = Vector2(100, 24)
+
+[node name="BottomBar" type="Panel" parent="."]
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -66.0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Bar")
 
 [node name="HostControls" type="HBoxContainer" parent="."]
 anchor_left = 1.0
 anchor_right = 1.0
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = -410.0
+offset_left = -430.0
 offset_right = -48.0
-offset_top = -54.0
+offset_top = -64.0
 offset_bottom = -12.0
 theme_override_constants/separation = 16
 alignment = 2
+grow_horizontal = 0
 
 [node name="BackToLobby" type="Button" parent="HostControls"]
-custom_minimum_size = Vector2(140, 42)
+custom_minimum_size = Vector2(160, 48)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.66, 0.77, 0.7, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_colors/font_hover_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_font_sizes/font_size = 15
+theme_override_styles/normal = SubResource("Ghost")
+theme_override_styles/hover = SubResource("GhostHover")
+theme_override_styles/pressed = SubResource("GhostHover")
+theme_override_styles/focus = SubResource("Focus")
 text = "BACK TO LOBBY"
-flat = true
+theme_override_colors/font_pressed_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_fonts/font = SubResource("DisplayFont")
 
 [node name="PrimaryButton" type="Button" parent="HostControls"]
-custom_minimum_size = Vector2(206, 42)
+custom_minimum_size = Vector2(230, 48)
 layout_mode = 2
-theme_override_colors/font_color = Color(0.75, 0.95, 0.43, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_disabled_color = Color(0.49, 0.65, 0.57, 1)
+theme_override_colors/font_color = Color(0.08, 0.04, 0.12, 1)
+theme_override_colors/font_hover_color = Color(0.08, 0.04, 0.12, 1)
+theme_override_colors/font_pressed_color = Color(0.08, 0.04, 0.12, 1)
+theme_override_colors/font_disabled_color = Color(0.55, 0.52, 0.7, 1)
+theme_override_fonts/font = SubResource("DisplayFont")
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("Play")
 theme_override_styles/hover = SubResource("PlayHover")
 theme_override_styles/pressed = SubResource("PlayHover")
-theme_override_styles/disabled = SubResource("Play")
+theme_override_styles/disabled = SubResource("PlayDisabled")
 theme_override_styles/focus = SubResource("Focus")
 text = "START ROUND"
 
@@ -277,15 +472,38 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 48.0
-offset_top = -48.0
-offset_right = -440.0
-offset_bottom = -20.0
-theme_override_colors/font_color = Color(0.66, 0.77, 0.7, 1)
+offset_top = -62.0
+offset_right = -470.0
+offset_bottom = -6.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_font_sizes/font_size = 15
 text = "Create a room, then grab your phones."
 vertical_alignment = 1
 autowrap_mode = 3
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
 
+[node name="PartyHost" parent="." instance=ExtResource("13_host")]
+offset_left = 588.0
+offset_top = 34.0
+offset_right = 1036.0
+offset_bottom = 130.0
+
+[node name="ScoreChips" type="Control" parent="."]
+visible = false
+layout_mode = 0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = -58.0
+offset_right = -32.0
+offset_bottom = -16.0
+mouse_filter = 2
+script = ExtResource("8_chips")
+
+[node name="Fx" type="Node2D" parent="."]
+script = ExtResource("7_fx")
 
 [connection signal="pressed" from="HostControls/PrimaryButton" to="." method="_on_primary_button"]
 [connection signal="pressed" from="HostControls/BackToLobby" to="." method="_on_back_to_lobby"]

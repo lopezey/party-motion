@@ -1,45 +1,63 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://0lieneoh7d5y"]
 
 [ext_resource type="PackedScene" path="res://party motion/scenes/motion_munch.tscn" id="1_base"]
-[ext_resource type="Script" path="res://party motion/scripts/shake_sprint.gd" id="2_script"]
+[ext_resource type="Script" uid="uid://bkwdq204nlb4q" path="res://party motion/scripts/shake_sprint.gd" id="2_script"]
+[ext_resource type="PackedScene" path="res://party motion/scenes/race_lane.tscn" id="3_fegde"]
 
-[node name="ShakeSprint" instance=ExtResource("1_base")]
+[node name="ShakeSprint" unique_id=1989407035 instance=ExtResource("1_base")]
 script = ExtResource("2_script")
+lane_scene = ExtResource("3_fegde")
+shake_gain = 14.0
+finish_distance = 100.0
 round_seconds = 25.0
+host_key = "sprint"
+theme_accent = Color(1, 0.82, 0.36, 1)
 
-[node name="Background" parent="." index="0"]
-color = Color(0.035, 0.065, 0.14, 1)
+[node name="Background" parent="." index="0" unique_id=1429308302]
+color = Color(0.22, 0.08, 0.06, 1)
+
+[node name="Backdrop" parent="." index="1"]
+tint_a = Color(0.7, 0.22, 0.14, 1)
+tint_b = Color(1, 0.62, 0.22, 1)
+tint_c = Color(0.9, 0.28, 0.5, 1)
+tint_d = Color(0.55, 0.35, 0.9, 1)
 
 [node name="Field" parent="Arena" index="0"]
-color = Color(0.04, 0.08, 0.16, 1)
+color = Color(0, 0, 0, 0.2)
 
-[node name="RaceLanes" type="Control" parent="Arena" index="1"]
+[node name="RaceLanes" type="Control" parent="Arena" index="1" unique_id=1369560113]
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="RaceLabels" type="Control" parent="Arena"]
+[node name="RaceLabels" type="Control" parent="Arena" index="7" unique_id=414642768]
 anchor_right = 1.0
 mouse_filter = 2
 
-[node name="Start" type="Label" parent="Arena/RaceLabels"]
+[node name="Start" type="Label" parent="Arena/RaceLabels" index="0" unique_id=895012664]
 offset_left = 160.0
-offset_top = 102.0
+offset_top = 116.0
 offset_right = 260.0
-offset_bottom = 130.0
+offset_bottom = 142.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 16
 text = "START"
-theme_override_colors/font_color = Color(0.45, 0.7, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
 
-[node name="Finish" type="Label" parent="Arena/RaceLabels"]
+[node name="Finish" type="Label" parent="Arena/RaceLabels" index="1" unique_id=1401557972]
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -220.0
-offset_top = 102.0
+offset_top = 116.0
 offset_right = -100.0
-offset_bottom = 130.0
+offset_bottom = 142.0
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
+theme_override_font_sizes/font_size = 16
 text = "FINISH"
-theme_override_colors/font_color = Color(1, 0.8, 0.35, 1)
 horizontal_alignment = 2
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
 
 [node name="Title" parent="." index="3"]
 text = "SHAKE SPRINT"

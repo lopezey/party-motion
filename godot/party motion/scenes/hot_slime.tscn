@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://party motion/scenes/motion_munch.tscn" id="1_base"]
+[ext_resource type="Script" path="res://party motion/scripts/hot_slime.gd" id="2_script"]
+
+[node name="HotSlime" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+round_seconds = 45.0
+theme_accent = Color(1, 0.42, 0.36, 1)
+host_key = "hot"
+game_id = "hot"
+game_title = "HOT SLIME"
+win_heading = "LAST SLIME STANDING!"
+tie_heading = "SURVIVORS SHARE IT!"
+
+[node name="Background" parent="." index="0"]
+color = Color(0.18, 0.06, 0.08, 1)
+
+[node name="Backdrop" parent="." index="1"]
+tint_a = Color(0.5, 0.12, 0.15, 1)
+tint_b = Color(1, 0.42, 0.36, 1)
+tint_c = Color(1, 0.72, 0.3, 1)
+tint_d = Color(0.6, 0.25, 0.55, 1)
+
+[node name="Field" parent="Arena" index="0"]
+color = Color(0, 0, 0, 0.25)
+
+[node name="Stage" type="Control" parent="Arena" index="1"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Title" parent="." index="3"]
+text = "HOT SLIME"

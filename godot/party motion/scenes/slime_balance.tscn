@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://party motion/scenes/motion_munch.tscn" id="1_base"]
+[ext_resource type="Script" path="res://party motion/scripts/slime_balance.gd" id="2_script"]
+
+[node name="SlimeBalance" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+round_seconds = 25.0
+host_key = "balance"
+theme_accent = Color(0.35, 0.84, 1, 1)
+
+[node name="Background" parent="." index="0"]
+color = Color(0.04, 0.12, 0.26, 1)
+
+[node name="Backdrop" parent="." index="1"]
+tint_a = Color(0.07, 0.28, 0.58, 1)
+tint_b = Color(0.22, 0.68, 0.95, 1)
+tint_c = Color(0.45, 0.35, 0.9, 1)
+tint_d = Color(0.6, 0.95, 0.6, 1)
+
+[node name="Field" parent="Arena" index="0"]
+color = Color(0, 0, 0, 0.2)
+
+[node name="BalanceRows" type="Control" parent="Arena" index="1"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="BalanceHint" type="Label" parent="Arena"]
+anchor_right = 1.0
+offset_left = 48.0
+offset_right = -48.0
+offset_top = 102.0
+offset_bottom = 132.0
+text = "LEFT / RIGHT TILT    •    FOLLOW THE ZONE    •    GREEN = SCORING"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 8
+
+[node name="Title" parent="." index="3"]
+text = "SLIME BALANCE"

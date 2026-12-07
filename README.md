@@ -1,6 +1,6 @@
 # Party Motion
 
-Party Motion is a no-download, local multiplayer party game built around phone movement. The game runs on the shared screen, while each player joins from a mobile browser and uses their phone's motion controls to control the game.
+Party Motion is a local multiplayer party game built around phone movement. The game runs a shared screen, while each player joins from a mobile browser and uses their phone's motion controls to control the game.
 
 Live phone controller: [party.citradox.com](https://party.citradox.com)
 
@@ -9,11 +9,43 @@ Live phone controller: [party.citradox.com](https://party.citradox.com)
 - A Godot host application for a shared screen
 - Browser-based phone controllers with accelerometer and gyroscope input
 - QR-code and six-character room joining
-- Three minigames
+- Ten minigames and a lobby game picker
 - A permanent Cloudflare Worker relay and Durable Object room service
 - A local Node.js relay for development
 
 The desktop host remains the authority for game state and scoring. Phones send motion data and party commands.
+
+## What was built at each milestone
+
+### Milestone 1 · Proposal (September 2026)
+
+- Pitched a party game where phones are motion controllers and one shared screen shows the game.
+- Made concept mockups of a game library, a tilt racer and a balance game, and a first browser prototype to check that phone tilt could be read over the web.
+- Moved the host to Godot and put a permanent relay on Cloudflare at `party.citradox.com`, so players join with a QR code or a six-character room code and nothing to install.
+
+### Milestone 2 · Implementation plan (October 2026)
+
+- Reorganized the repository into `controller/`, `godot/`, `worker/` and `server/`.
+- Built the lobby (player slots, room code, QR code) and the first real minigame, **Motion Munch**: tilt to steer your slime and eat snacks.
+- Added a persistent party session: the first phone to join becomes the party leader, and leadership passes to another phone if the leader disconnects.
+
+### Milestone 3 · Prototype (early November 2026)
+
+- Tuned the motion controls: calibration at a comfortable angle, smoothing and dead zones.
+- Added **Shake Sprint** (shake to race) and a two-game party flow with round results, crowns and final standings.
+- Added **Slime Balance** (tilt left/right to stay inside a moving zone).
+
+### Milestone 4 · Final implementation (November–December 2026)
+
+- Added seven more games, each built around one motion and one textbook design guideline, for ten in total.
+- A **game picker** in the lobby: four games are picked at random, and clicking illustrated tiles changes the lineup and order.
+- Every game now opens on an intro card with a looping "how to hold your phone" demo, the rules, and a ready row. Each player taps **Ready** on their phone; the countdown starts when everyone is in, and the leader can still start anyway.
+- A host character comments in speech bubbles in the lobby, intros and results.
+- New look: sticker-style panels, an animated fluid background on the TV and phones, slime avatars that blink, chomp and wear the leader's crown, and an animated podium.
+- Sound effects, phone vibration on countdown, GO and scoring, and up to eight players per room.
+- Headless Godot tests for each game and the party flow, plus Node tests for the relay.
+
+Milestone 4 write-ups: [reflection](docs/milestone-4/reflection.md) · [usability report](docs/milestone-4/usability-report.md) · [video plan](docs/milestone-4/video-plan.md)
 
 ## How it works
 
