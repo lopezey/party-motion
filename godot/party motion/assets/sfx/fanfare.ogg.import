@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://wlv1ufbhnhr2"
+path="res://.godot/imported/fanfare.ogg-d0a986decb67155719f0397ec1930b7b.oggvorbisstr"
+
+[deps]
+
+source_file="res://party motion/assets/sfx/fanfare.ogg"
+dest_files=["res://.godot/imported/fanfare.ogg-d0a986decb67155719f0397ec1930b7b.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

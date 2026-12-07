@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://65ls2yvgo4lm"
+path="res://.godot/imported/warn.ogg-e615095b22578c19480aa22a3ba9f48c.oggvorbisstr"
+
+[deps]
+
+source_file="res://party motion/assets/sfx/warn.ogg"
+dest_files=["res://.godot/imported/warn.ogg-e615095b22578c19480aa22a3ba9f48c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

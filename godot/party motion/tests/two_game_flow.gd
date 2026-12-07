@@ -3,7 +3,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	call_deferred("verify")
-	create_timer(20).timeout.connect(func(): push_error("Two-game party timed out"); quit(1))
+	create_timer(20).timeout.connect(func(): push_error("Three-game party timed out"); quit(1))
 
 
 func snapshot(filename: String) -> void:
@@ -25,6 +25,7 @@ func verify() -> void:
 	session.room_code = "ABCDEF"
 	for id in ["a", "b"]:
 		session.store_player({"id": id, "name": "MAYA" if id == "a" else "EDER", "color": "#b7ed72" if id == "a" else "#ee87b1"})
+	session.picked = ["munch", "sprint", "balance"]
 	var original_socket = session.socket
 	session.start_party()
 	await scene_changed
@@ -89,11 +90,39 @@ func verify() -> void:
 	race._physics_process(0.1)
 	assert(race.phase == race.Phase.RESULTS)
 	assert(session.party_scores["b"]["crowns"] == 1)
-	assert(session.controller_state("a")["hostCommand"] == "show_final")
+	assert(session.controller_state("a")["hostCommand"] == "next_round")
+	assert(session.controller_state("a")["hostButtonLabel"] == "NEXT: SLIME BALANCE")
 	await snapshot("shake-results")
+	session.handle_message({"type": "party_command", "command": "next_round"})
+	await scene_changed
+	var balance = current_scene
+	balance.set_physics_process(false)
+	assert(balance.scene_file_path.ends_with("slime_balance.tscn"))
+	assert(session.round_index == 2 and session.socket == original_socket)
+	assert(session.controller_state("a")["game"] == "balance_tutorial")
+	assert(session.controller_state("a")["roundLabel"] == "ROUND 3 OF 3 / SLIME BALANCE")
+	await snapshot("balance-tutorial")
+	session.handle_message({"type": "party_command", "command": "start_round"})
+	assert(balance.balance_rows.size() == 2 and balance.snacks.get_child_count() == 0)
+	balance._physics_process(3.1)
+	assert(session.controller_state("a")["game"] == "balance")
+	# Track the common target for one second; a large forward tilt is ignored.
+	for i in range(60):
+		session.handle_message({"type": "motion", "playerId": "a", "tilt": [balance.target_center, 1.0]})
+		session.handle_message({"type": "motion", "playerId": "b", "tilt": [-1.0, 0.0]})
+		balance._physics_process(1.0 / 60.0)
+	assert(balance.participants["a"]["score"] > balance.participants["b"]["score"])
+	assert(balance.participants["a"]["tilt"].y == 0.0)
+	await snapshot("balance-playing")
+	balance.finish_round()
+	assert(session.party_scores["a"]["crowns"] == 2)
+	assert(session.controller_state("a")["hostCommand"] == "show_final")
+	await snapshot("balance-results")
 	session.handle_message({"type": "party_command", "command": "show_final"})
 	assert(session.party_final)
-	assert(race.get_node("Arena/Results/Heading").text == "PARTY CHAMPIONS!")
+	assert(balance.get_node("Arena/Results/Heading").text == "PARTY CHAMPION!")
+	assert(balance.get_node("Arena/Results/Winner").text == "MAYA")
+	assert(session.controller_state("a")["crowns"] == 2)
 	assert(session.controller_state("a")["hostCommand"] == "play_again")
 	await snapshot("party-final")
 	session.handle_message({"type": "party_command", "command": "play_again"})
@@ -101,5 +130,5 @@ func verify() -> void:
 	assert(current_scene.scene_file_path.ends_with("motion_munch.tscn"))
 	assert(session.round_index == 0 and not session.party_final)
 	assert(session.party_scores["a"]["crowns"] == 0 and session.recorded_rounds.is_empty())
-	print("PASS: two-game party, shake routing, stale input, reconnect/pause, crowns, shared champions, replay reset.")
+	print("PASS: three-game party, shake and balance routing, crowns, final champion, replay reset.")
 	quit()

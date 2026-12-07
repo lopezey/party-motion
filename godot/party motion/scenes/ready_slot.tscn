@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://party motion/scripts/face.gd" id="1_face"]
+
+[sub_resource type="SystemFont" id="DisplayFont"]
+font_names = PackedStringArray("Luckiest Guy", "Arial Black", "Arial")
+font_weight = 900
+
+[node name="ReadySlot" type="VBoxContainer"]
+custom_minimum_size = Vector2(72, 0)
+theme_override_constants/separation = 2
+alignment = 1
+
+[node name="Face" type="Control" parent="."]
+custom_minimum_size = Vector2(52, 42)
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+script = ExtResource("1_face")
+color = Color(0.72, 0.93, 0.45, 1)
+
+[node name="Name" type="Label" parent="."]
+layout_mode = 2
+theme_override_fonts/font = SubResource("DisplayFont")
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0.08, 0.06, 0.12, 1)
+theme_override_constants/outline_size = 6
+text = "PLAYER"
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="Tag" type="Label" parent="."]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_fonts/font = SubResource("DisplayFont")
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.08, 0.06, 0.12, 1)
+text = "WAITING"
+horizontal_alignment = 1

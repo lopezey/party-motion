@@ -32,6 +32,7 @@ func verify() -> void:
 	scene.handle_message({"type": "player_joined", "player": {"id": "a", "name": "EDER", "color": "#b7ed72"}})
 	scene.handle_message({"type": "player_joined", "player": {"id": "b", "name": "MAYA", "color": "#ee87b1"}})
 	assert(scene.controller_state("a")["hostButtonEnabled"])
+	scene.picked = ["munch"]
 	scene.handle_message({"type": "party_command", "command": "start_party"})
 	await scene_changed
 	var game = current_scene

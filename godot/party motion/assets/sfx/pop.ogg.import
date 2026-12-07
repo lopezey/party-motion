@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://d185s7b0uvg4l"
+path="res://.godot/imported/pop.ogg-f17087e885d90672fc8d2b14443c79af.oggvorbisstr"
+
+[deps]
+
+source_file="res://party motion/assets/sfx/pop.ogg"
+dest_files=["res://.godot/imported/pop.ogg-f17087e885d90672fc8d2b14443c79af.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

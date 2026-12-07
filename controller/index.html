@@ -3,23 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#101522" />
+    <meta name="theme-color" content="#127a8a" />
     <title>Party Motion Controller</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
+    <canvas id="fluid" aria-hidden="true"></canvas>
     <main>
       <section id="joinView" class="card">
+        <div class="join-slimes" aria-hidden="true"><span></span><span></span><span></span></div>
         <p class="eyebrow">PHONE CONTROLLER</p>
         <h1>Party<br /><span>Motion</span></h1>
         <p class="lede">Turn your phone into a controller. Nothing to install.</p>
-        <p class="join-help">1. Enter your room and name.<br />2. Allow motion access when asked.<br />3. Hold your phone comfortably and calibrate.</p>
+        <ol class="join-help">
+          <li>Type the room code from the big screen.</li>
+          <li>Allow motion access when your phone asks.</li>
+          <li>Hold your phone comfortably and calibrate.</li>
+        </ol>
+        <div class="form-sticker">
         <label for="room">Room code</label>
-        <input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="ABC123" />
+        <input id="room" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="ABC123" />
         <label for="name">Your name</label>
-        <input id="name" maxlength="18" autocomplete="nickname" placeholder="Player" />
+        <input id="name" maxlength="18" autocomplete="nickname" enterkeyhint="go" placeholder="Player" />
         <button id="joinButton" class="primary">Join game</button>
         <p id="joinError" class="error" role="alert"></p>
+        </div>
+        <p class="join-footer">No app, no account. Keep this page open while you play.</p>
       </section>
 
       <section id="controllerView" class="controller hidden">
@@ -28,15 +40,16 @@
           <strong id="roomBadge"></strong>
         </header>
         <div class="player-card">
+          <div class="avatar" aria-hidden="true"><i></i><i></i></div>
           <p>YOU ARE</p>
           <h2 id="playerName"></h2>
           <p id="roleBadge" class="role-badge">PLAYER</p>
           <p id="roleHint" class="role-hint">The party leader starts the round.</p>
-          <div class="scoreline"><span>♛ <b id="crowns">0</b></span><span>PTS <b id="points">0</b></span></div>
+          <div class="scoreline"><span class="crown-chip">♛ <b id="crowns">0</b></span><span>PTS <b id="points">0</b></span></div>
         </div>
         <div class="game-card">
           <p id="roundLabel">LOBBY</p>
-          <h3 id="gameTitle">Waiting for the host</h3>
+          <h3 id="gameTitle" aria-live="polite">Waiting for the host</h3>
           <p id="gameInstruction">Keep this screen open.</p>
         </div>
         <section id="setupCard" class="setup-card" aria-labelledby="setupTitle">
@@ -46,6 +59,7 @@
           <p id="calibrationStatus" role="status" aria-live="polite">Calibration needed</p>
         </section>
         <div class="actions">
+          <button id="readyButton" class="ready-button hidden">Ready</button>
           <button id="calibrateButton">Calibrate</button>
         </div>
         <div id="leaderControls" class="leader-controls hidden">
@@ -53,7 +67,7 @@
           <button id="leaderButton" class="primary" disabled>Waiting for players</button>
         </div>
         <div id="motionPanel" class="motion-panel">
-          <div id="bubble" class="bubble"></div>
+          <div id="bubble" class="bubble"><i></i><i></i></div>
           <div class="crosshair horizontal"></div>
           <div class="crosshair vertical"></div>
           <div class="motion-readout">
@@ -67,5 +81,6 @@
       </section>
     </main>
     <script src="/app.js" defer></script>
+    <script src="/fluid.js" defer></script>
   </body>
 </html>

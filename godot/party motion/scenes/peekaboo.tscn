@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://party motion/scenes/motion_munch.tscn" id="1_base"]
+[ext_resource type="Script" path="res://party motion/scripts/peekaboo.gd" id="2_script"]
+
+[node name="Peekaboo" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+round_seconds = 30.0
+theme_accent = Color(0.7, 0.6, 0.93, 1)
+host_key = "peekaboo"
+game_id = "peekaboo"
+game_title = "PEEKABOO"
+win_heading = "SNEAKIEST SLIME!"
+tie_heading = "SHARED SNEAKY WIN!"
+
+[node name="Background" parent="." index="0"]
+color = Color(0.04, 0.04, 0.14, 1)
+
+[node name="Backdrop" parent="." index="1"]
+tint_a = Color(0.08, 0.1, 0.3, 1)
+tint_b = Color(0.3, 0.22, 0.55, 1)
+tint_c = Color(0.15, 0.4, 0.45, 1)
+tint_d = Color(0.7, 0.6, 0.93, 1)
+
+[node name="Field" parent="Arena" index="0"]
+color = Color(0, 0, 0, 0.25)
+
+[node name="Stage" type="Control" parent="Arena" index="1"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Title" parent="." index="3"]
+text = "PEEKABOO"

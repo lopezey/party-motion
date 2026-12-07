@@ -224,7 +224,12 @@ export class Room extends DurableObject {
         points: Number(message.points) || 0,
         hostCommand: String(message.hostCommand || "").slice(0, 24),
         hostButtonLabel: String(message.hostButtonLabel || "").slice(0, 40),
-        hostButtonEnabled: Boolean(message.hostButtonEnabled)
+        hostButtonEnabled: Boolean(message.hostButtonEnabled),
+        ready: Boolean(message.ready),
+        canReady: message.canReady !== false,
+        // Newer games: which game's look to use, and one-shot event cues ("freeze:12").
+        family: String(message.family || "").slice(0, 24),
+        cue: String(message.cue || "").slice(0, 24)
       };
       const playerId = String(message.playerId || "");
       const targets = playerId ? this.ctx.getWebSockets(`player:${playerId}`) : this.ctx.getWebSockets("controller");
